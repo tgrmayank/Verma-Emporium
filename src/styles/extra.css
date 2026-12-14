@@ -1,0 +1,41 @@
+/* Extra styles for UPI payment, order timeline and return / refund flow (uses the original colour variables) */
+.vxp.payment_pending,.vxp.pending,.vxp.submitted{background:#FBEBD0;color:#8A4B06}
+.vxp.confirmed,.vxp.approved{background:#E4EDF6;color:#244E7A}
+.vxp.packed,.vxp.processing{background:#EEE6F6;color:#5B3A86}
+.vxp.out_for_delivery{background:#E4EDF6;color:#244E7A}
+.vxp.completed,.vxp.paid{background:#E3F0DE;color:#2B5E1F}
+.vxp.rejected,.vxp.failed{background:#F8E3E0;color:#9A2A1F}
+.pbx{display:grid;gap:6px;margin:16px 0 0;padding:14px 16px;border-radius:12px;border:1px solid var(--hair);background:#FFFDF9;font-size:14px;color:var(--body)}
+.pbx b{font:600 15px 'Jost';color:var(--ink)}
+.pbx.due{border-color:#E9C79A;background:#FFF7EA}
+.pbx.wait{border-color:#C9D9EA;background:#F3F8FD}
+.pbx.ok{border-color:#BFDDB5;background:#F3FAF0}
+.pbx.bad{border-color:#EBC0BA;background:#FDF3F1}
+.pbx .btn{justify-self:start;margin-top:4px}
+.otl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:0}
+.otl li{position:relative;display:grid;grid-template-columns:18px 1fr;gap:12px;padding:0 0 18px}
+.otl li::before{content:"";position:absolute;left:6px;top:14px;bottom:-2px;width:2px;background:var(--hair)}
+.otl li:last-child{padding-bottom:0}.otl li:last-child::before{display:none}
+.otl i{width:14px;height:14px;margin-top:3px;border-radius:50%;background:var(--gd);border:2px solid #FFFDF9;box-shadow:0 0 0 1px var(--gd)}
+.otl b{display:block;font:600 14px 'Jost';color:var(--ink)}
+.otl small{display:block;font-size:12.5px;color:var(--mut);margin-top:2px}
+.otl p{margin:4px 0 0;font-size:13.5px;color:var(--body)}
+.rtc{border:1px solid var(--hair);border-radius:14px;padding:14px 16px;margin-top:12px;background:#FFFDF9}
+.rtc .rh{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.rtc .rr{font:600 13px 'Jost';letter-spacing:.04em;color:var(--ink)}
+.rtc .ch{display:grid;gap:10px;margin:12px 0}
+.rtc .ch label.pick{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--hair);border-radius:12px;cursor:pointer;font-size:14px}
+.rtc .ch label.pick input{margin-top:3px}
+.rtc .ch label.pick b{display:block;font:600 14px 'Jost';color:var(--ink)}
+.qrw{display:grid;justify-items:center;gap:14px;text-align:center}
+.qrb{position:relative;width:min(300px,78vw);aspect-ratio:1;padding:12px;border:1.5px dashed var(--tan);border-radius:16px;background:#fff}
+.qrb img{display:block;width:100%;height:100%;image-rendering:pixelated}
+.qrb.x img{filter:blur(7px) grayscale(1);opacity:.4}
+.qrx{position:absolute;inset:0;display:grid;place-content:center;gap:10px;justify-items:center;padding:12px;font:600 15px 'Jost';color:var(--ink)}
+.qrt{font:600 14px 'Jost';letter-spacing:.06em;color:var(--gd)}.qrt.low{color:#9A2A1F}
+.qra{font:600 28px 'Cormorant Garamond',serif;color:var(--ink)}
+.qri{display:grid;gap:4px;font-size:14px;color:var(--body)}
+.qri b{color:var(--ink)}
+.qrc{display:inline-flex;gap:8px;align-items:center;font-size:14px}
+.qrs{width:100%;max-width:420px;display:grid;gap:10px}
+.pgf{display:grid;gap:14px}
