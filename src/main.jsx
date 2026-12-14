@@ -1,0 +1,27 @@
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import './styles/main.css'
+import App from './App'
+import { SiteProvider } from './lib/content'
+import { StoreProvider } from './lib/store'
+import { AuthProvider } from './lib/auth'
+import { ToastProvider, BarProvider } from './components/ui'
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <BrowserRouter>
+      <SiteProvider>
+        <StoreProvider>
+          <AuthProvider>
+            <ToastProvider>
+              <BarProvider>
+                <App />
+              </BarProvider>
+            </ToastProvider>
+          </AuthProvider>
+        </StoreProvider>
+      </SiteProvider>
+    </BrowserRouter>
+  </React.StrictMode>,
+)
