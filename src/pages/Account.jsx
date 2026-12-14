@@ -198,7 +198,7 @@ export function Track() {
     const { data, error } = supabase ? await supabase.rpc('track_order', { p_id: id.trim(), p_phone: phone }) : { data: null }
     setBusy(false)
     if (error && /too many/i.test(error.message)) return setErr(t('track.e_rate', 'Too many attempts. Please wait a few minutes and try again.'))
-    setRes(data ? { id: data.id, date: data.date, status: data.status, total: data.total, courier: data.courier, awb: data.awb, eta: data.eta, coupon: data.coupon, items: data.items, returns: [] } : null)
+    setRes(data ? { id: data.id, date: data.date, status: data.status, total: data.total, discount: data.discount, courier: data.courier, awb: data.awb, eta: data.eta, coupon: data.coupon, items: data.items, returns: [] } : null)
     setTimeout(() => out.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
   }
   useBar([{ t: 'WhatsApp', i: <WaIcon s={18} />, href: wa(num, t('track.wa_msg', 'Hello Verma Emporium, I need help with my order.')), ext: 1, cls: 'gl' }, { t: t('track.btn', 'Track order'), i: <Icon n="ic.truck" s={18} />, pri: 1, fn: () => go() }])
