@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { supabase } from '../lib/supabase'
 import { useSite } from '../lib/content'
@@ -9,6 +9,8 @@ import { setAfter } from './Account'
 import { usePageTitle } from '../lib/hooks'
 import { money, wa } from '../lib/format'
 import { throttle } from '../lib/throttle'
+import RazorpayStep from '../components/RazorpayStep'
+import { useRazorpayOn } from '../lib/payments'
 
 const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 
@@ -80,7 +82,7 @@ function ProofStep({ o }) {
     setBusy(false)
   }
   useBar([
-    { t: t('common.back', 'Back'), i: <Icon n="ck.back" s={18} />, to: `/pay/${o.id}`, cls: 'gl' },
+    { t: t('common.back', 'Back'), i: <Icon n="ck.back" s={18} />, to: `/pay/${o.id}?m=upi`, cls: 'gl' },
     { t: t('pay.submit', 'Submit'), i: <Icon n="ck.check" s={18} />, pri: 1, fn: submit, disabled: busy },
   ])
   return (
@@ -122,16 +124,21 @@ export default function Pay() {
   const { t, c } = useSite()
   const { orders, complete, loading, refreshOrders } = useAuth()
   const [ready, setReady] = useState(false)
+  const rzpOn = useRazorpayOn()
+  const [query] = useSearchParams()
   const seen = useRef('')
   usePageTitle(t('pay.title', 'Payment'), 'short')
   useEffect(() => { if (seen.current === id) return; seen.current = id; Promise.resolve(refreshOrders()).finally(() => setReady(true)) }) // eslint-disable-line
   const num = c('contact', {}).wa, cfg = c('payment.upi', {})
-  if (loading) return null
+  if (loading || rzpOn === null) return null
   if (!complete) { setAfter('/pay/' + id); return <Navigate to="/account" replace /> }
   const o = orders.find((x) => x.id === id)
   if (!o) return ready ? (
     <div className="w vxw"><EmptyState k="find" title={t('order.nf', 'Order not found')} text={t('order.nf_text', 'We could not find this order in your account.')}><Link className="btn s" to="/orders">{t('order.back', 'My orders')}</Link></EmptyState></div>) : null
   if (o.status === 'cancelled' || o.payStatus === 'paid' || o.status !== 'payment_pending') return <Navigate to={'/order/' + encodeURIComponent(id)} replace />
+  const upiOn = !!(cfg.enabled && cfg.upi_id)
+  const useUpi = upiOn && (step === 'proof' || query.get('m') === 'upi')
+  if (rzpOn && !useUpi && step !== 'submitted' && o.total != null) return <RazorpayStep o={o} upiOn={upiOn && o.payStatus !== 'submitted'} manual={o.payStatus === 'submitted'} />
   if (o.payStatus === 'submitted') return step === 'submitted' ? <SubmittedStep o={o} num={num} /> : <Navigate to={`/pay/${id}/submitted`} replace />
   if (step === 'submitted') return <Navigate to={`/pay/${id}`} replace />
   const off = !cfg.enabled || !cfg.upi_id
