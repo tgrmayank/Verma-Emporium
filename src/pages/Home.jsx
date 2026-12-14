@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useSite } from '../lib/content'
-import { Icon, Img, Html } from '../components/ui'
+import { Icon, Img, EmptyState } from '../components/ui'
 import { ProductCard, NewCard } from '../components/Cards'
 import IndiaMap from '../components/IndiaMap'
 import { usePageTitle } from '../lib/hooks'
@@ -35,70 +35,87 @@ function useEndless(trackRef, boxRef, dep) {
   }, [dep]) // eslint-disable-line
 }
 
+const SECTIONS = ['hero', 'new_arrivals', 'collections', 'banner', 'featured', 'map', 'why']
+
 export default function Home() {
-  const { c, t, P, categories } = useSite()
+  const { c, t, P, categories, content } = useSite()
   usePageTitle('')
   const hero = c('home.hero', {}), ban = c('home.banner', {}), why = c('home.why', [])
-  const na = P.filter((p) => p.is_new_arrival).sort((a, b) => a.new_arrival_order - b.new_arrival_order)
+  const naCfg = c('home.new_arrivals', { mode: 'flagged', count: 8 })
+  const order = (c('home.sections', null) || SECTIONS.map((key) => ({ key, enabled: true }))).filter((x) => x.enabled !== false).map((x) => x.key)
+  const flagged = P.filter((p) => p.is_new_arrival).sort((a, b) => a.new_arrival_order - b.new_arrival_order)
+  const latest = [...P].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, naCfg.count || 8)
+  const na = naCfg.mode === 'latest' || !flagged.length ? (naCfg.mode === 'flagged' && flagged.length ? flagged : latest) : flagged
   const feat = P.filter((p) => p.is_featured).sort((a, b) => a.featured_order - b.featured_order)
   const idx = (p) => P.indexOf(p)
   const tRef = useRef(), kRef = useRef()
   useEndless(kRef, tRef, na.length)
   const tiles = categories.filter((x) => x.show_in_home)
-  return (
-    <>
-      <Link className="hero" to={hero.link || '/shop'} aria-label={t('home.hero_label', 'Shop the collection')}><Img src={hero.image} i={0} alt={hero.alt} /></Link>
+  const reps = na.length ? Math.ceil(8 / na.length) : 1
+  const half = Array.from({ length: reps }, () => na).flat()
+  const wa = c('contact', {}).wa
 
-      {na.length ? (
-        <section className="na">
-          <div className="w"><div className="nh"><div><span className="cap">{t('home.na_cap', 'Just arrived')}</span><h2 className="it">{t('home.na_title', 'New Arrivals')}</h2></div></div></div>
+  const S = {
+    hero: (
+      <Link key="hero" className="hero" to={hero.link || '/shop'} aria-label={t('home.hero_label', 'Shop the collection')}><Img src={hero.image} i={0} alt={hero.alt} /></Link>
+    ),
+    new_arrivals: (
+      <section key="na" className="na">
+        <div className="w"><div className="nh"><div><span className="cap">{t('home.na_cap', 'Just arrived')}</span><h2 className="it">{t('home.na_title', 'New Arrivals')}</h2></div></div></div>
+        {na.length ? (
           <div className="nt" id="nt" ref={tRef} aria-label={t('home.na_title', 'New Arrivals')}>
             <div className="ntk" id="ntk" ref={kRef}>
-              {na.map((p) => <NewCard key={p.id} p={p} i={idx(p)} />)}
-              {na.map((p) => <NewCard key={'d' + p.id} p={p} i={idx(p)} hidden />)}
+              {half.map((p, i) => <NewCard key={'a' + i} p={p} i={idx(p)} />)}
+              {half.map((p, i) => <NewCard key={'b' + i} p={p} i={idx(p)} hidden />)}
             </div>
           </div>
-        </section>
-      ) : null}
-
-      {tiles.length ? (
-        <section>
+        ) : (
           <div className="w">
-            <div className="hd"><span className="cap">{t('home.col_cap', 'Explore')}</span><h2 className="it">{t('home.col_title', 'Curated Collections')}</h2></div>
-            <div className="cg">
-              {tiles.map((x, i) => (
-                <Link key={x.slug} className="cc" to={'/shop/' + x.slug}>
-                  <Img src={x.image_url} i={i + 1} alt={x.name} />
-                  <div className="tx"><h3>{x.name}</h3><i className="ln" /><span className="sn">{t('home.shop_now', 'Shop now')} <Icon n="ic.arrow" s={16} /></span></div>
-                </Link>
-              ))}
-            </div>
+            <EmptyState k="hanger" title={t('home.na_empty_title', 'New styles arriving soon')} text={t('home.na_empty_text', 'Ask us on WhatsApp to see what is new in the store.')}>
+              <a className="btn s" href={`https://wa.me/${wa}`} target="_blank" rel="noopener">{t('common.ask_whatsapp', 'Ask on WhatsApp')}</a>
+            </EmptyState>
           </div>
-        </section>
-      ) : null}
-
-      <div className="ban">
+        )}
+      </section>
+    ),
+    collections: tiles.length ? (
+      <section key="col">
+        <div className="w">
+          <div className="hd"><span className="cap">{t('home.col_cap', 'Explore')}</span><h2 className="it">{t('home.col_title', 'Curated Collections')}</h2></div>
+          <div className="cg">
+            {tiles.map((x, i) => (
+              <Link key={x.slug} className="cc" to={'/shop/' + x.slug}>
+                <Img src={x.image_url} i={i + 1} alt={x.name} />
+                <div className="tx"><h3>{x.name}</h3><i className="ln" /><span className="sn">{t('home.shop_now', 'Shop now')} <Icon n="ic.arrow" s={16} /></span></div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+    ) : null,
+    banner: (
+      <div key="ban" className="ban">
         <Img src={ban.image} i={10} alt={ban.title} />
         <div className="tx"><span className="cap">{ban.caption}</span><h2 className="sp">{ban.title}</h2><Link className="btn s" to={ban.link || '/shop'}>{ban.button}<Icon n="ic.arrow" s={16} /></Link></div>
       </div>
-
-      {feat.length ? (
-        <section>
-          <div className="w">
-            <div className="hd"><span className="cap">{t('home.feat_cap', 'Popular right now')}</span><h2 className="sp">{t('home.feat_title', 'Featured pieces')}</h2></div>
-            <div className="gr">{feat.map((p) => <ProductCard key={p.id} p={p} i={idx(p)} />)}</div>
-            <p style={{ textAlign: 'center', marginTop: 30 }}><Link className="btn" to="/shop">{t('home.view_all', 'View all')}<Icon n="ic.arrow" s={16} /></Link></p>
-          </div>
-        </section>
-      ) : null}
-
-      <section className="dk ms" aria-label={t('home.map_label', 'Our sourcing markets across India')}><IndiaMap /></section>
-
-      <section className="why" aria-label={t('home.why_label', 'Why shop with us')}>
+    ),
+    featured: feat.length ? (
+      <section key="feat">
+        <div className="w">
+          <div className="hd"><span className="cap">{t('home.feat_cap', 'Popular right now')}</span><h2 className="sp">{t('home.feat_title', 'Featured pieces')}</h2></div>
+          <div className="gr">{feat.map((p) => <ProductCard key={p.id} p={p} i={idx(p)} />)}</div>
+          <p style={{ textAlign: 'center', marginTop: 30 }}><Link className="btn" to="/shop">{t('home.view_all', 'View all')}<Icon n="ic.arrow" s={16} /></Link></p>
+        </div>
+      </section>
+    ) : null,
+    map: <section key="map" className="dk ms" aria-label={t('home.map_label', 'Our sourcing markets across India')}><IndiaMap /></section>,
+    why: (
+      <section key="why" className="why" aria-label={t('home.why_label', 'Why shop with us')}>
         <div className="w"><h2>{t('home.why_title', 'Why shop with us')}</h2>
           <ul>{why.map((w, i) => <li key={i}><Icon n={w.icon} s={w.icon === 'wa' ? 24 : 26} /><span>{w.text}</span></li>)}</ul>
         </div>
       </section>
-    </>
-  )
+    ),
+  }
+  return <>{order.map((k) => S[k] || null)}</>
 }
