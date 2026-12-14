@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react'
 import { supabase } from './supabase'
 import { rowToOrder } from './format'
+import { payApi, PAY_MS } from './payments'
+
+const swept = new Set() // each stale order is sent to the server only once per visit
 
 const Ctx = createContext(null)
 export const useAuth = () => useContext(Ctx)
@@ -15,9 +18,15 @@ export function AuthProvider({ children }) {
     const { data } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
     setProfile(data || null)
   }, [])
-  const loadOrders = useCallback(async (uid) => {
+  const loadOrders = useCallback(async function loadOrders(uid) {
     const { data } = await supabase.from('orders').select('*, order_items(*), order_events(*), return_requests(*, return_events(*))').eq('user_id', uid).order('created_at', { ascending: false })
     setOrders((data || []).map(rowToOrder))
+    // 30 minutes over and still unpaid: the server checks Razorpay one last time and cancels it
+    const stale = (data || []).filter((o) => o.status === 'payment_pending' && o.payment_status !== 'paid' && !swept.has(o.id) && Date.now() - new Date(o.created_at).getTime() > PAY_MS).slice(0, 3)
+    if (stale.length) {
+      stale.forEach((o) => swept.add(o.id))
+      Promise.all(stale.map((o) => payApi('rzp-status', { orderId: o.id }).catch(() => null))).then(() => loadOrders(uid))
+    }
   }, [])
 
   useEffect(() => {

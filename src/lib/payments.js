@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
+export const PAY_MS = 30 * 60 * 1000 // unpaid orders are cancelled after 30 minutes (the server enforces it)
+
 /** is Razorpay switched on from the admin panel? null = still checking */
 export function useRazorpayOn() {
   const [on, setOn] = useState(supabase ? null : false)
