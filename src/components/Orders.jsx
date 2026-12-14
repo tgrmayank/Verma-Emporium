@@ -60,6 +60,7 @@ export function OrderCard({ o, full }) {
       <div className="vxof">
         <div><span>{n} {noun}</span><b>{tot}</b></div>
         {o.coupon ? <p><Icon n="ph.seal-check" s={15} /><span>{t('order.coupon', 'Coupon')} <b>{o.coupon.code}</b> · {o.coupon.t}</span></p> : null}
+        {+o.discount > 0 ? <p><Icon n="ph.seal-check" s={15} /><span>{t('order.saved', 'You saved')} <b>{money(o.discount)}</b></span></p> : null}
         {o.courier ? <p><Icon n="ph.truck" s={15} /><span>{o.courier}{o.awb ? ` · ${t('order.tracking_no', 'Tracking no.')} ${o.awb}` : ''}</span></p> : null}
       </div>
     </article>
