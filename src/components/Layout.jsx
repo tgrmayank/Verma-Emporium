@@ -169,7 +169,7 @@ function Footer() {
           </div>
           <div>
             <h4>{t('footer.shop', 'Shop')}</h4>
-            {categories.filter((x) => x.show_in_footer).map((x) => <Link key={x.slug} className="ci" to={'/shop/' + x.slug}><Icon n={fi[x.slug] || fi.default || 'ic.tag'} s={15} />{x.footer_label || x.name}</Link>)}
+            {categories.filter((x) => x.show_in_footer).map((x) => <Link key={x.slug} className="ci" to={'/shop/' + x.slug}><Icon n={fi[x.slug] || x.menu_icon || fi.default || 'ic.tag'} s={15} />{x.footer_label || x.name}</Link>)}
             {!complete ? <Link className="ci" to="/track"><Icon n="ic.truck" s={15} />{t('menu.track', 'Track Order')}</Link> : null}
             <Link className="ci" to="/account" id="fal"><Icon n="ic.user" s={15} />{acct}</Link>
           </div>
