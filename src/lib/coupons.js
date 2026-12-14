@@ -4,7 +4,8 @@ import { useAuth } from './auth'
 
 /** Coupons come from the `coupons` table (active ones only). Rules are re-checked again on the server in place_order(). */
 export function useCoupons() {
-  const { coupons, t } = useSite()
+  const { coupons: all, t } = useSite()
+  const coupons = all.filter((c) => !c.expires_at || new Date(c.expires_at) > new Date())
   const { cart, couponCode, setCoupon } = useStore()
   const { orders } = useAuth()
   const pieces = cart.reduce((a, x) => a + x.q, 0)

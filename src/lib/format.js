@@ -6,7 +6,7 @@ export const fill = (s, vars) => (vars ? String(s).replace(/\{(\w+)\}/g, (_, k) 
 export const wa = (num, text) => `https://wa.me/${num}?text=${encodeURIComponent(text)}`
 export const STAGES = ['placed', 'confirmed', 'packed', 'shipped', 'delivered']
 export const rowToOrder = (o) => ({
-  id: o.id, phone: o.phone, acct: o.acct_phone, date: o.created_at, status: o.status, total: o.total,
+  id: o.id, phone: o.phone, acct: o.acct_phone, date: o.created_at, status: o.status, total: o.total, subtotal: o.subtotal, discount: o.discount,
   courier: o.courier, awb: o.awb, eta: o.eta, deliveredAt: o.delivered_at, pay: o.pay_method, addr: o.address,
   coupon: o.coupon_code ? { code: o.coupon_code, t: o.coupon_title } : null,
   items: (o.order_items || []).map((i) => ({ n: i.name, q: i.qty, s: i.size || '', pid: i.product_id })),
