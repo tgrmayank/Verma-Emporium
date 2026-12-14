@@ -6,6 +6,7 @@ import Product from './pages/Product'
 import Cart from './pages/Cart'
 import Wishlist from './pages/Wishlist'
 import Checkout from './pages/Checkout'
+import Pay from './pages/Pay'
 import Account, { OrderDetail, Track } from './pages/Account'
 import { Policy, About, Contact } from './pages/Static'
 import NotFound from './pages/NotFound'
@@ -27,6 +28,8 @@ export default function App() {
         <Route path="wishlist" element={<Wishlist />} />
         <Route path="checkout" element={<Checkout />} />
         <Route path="checkout/:step" element={<Checkout />} />
+        <Route path="pay/:id" element={<Pay />} />
+        <Route path="pay/:id/:step" element={<Pay />} />
         <Route path="account" element={<Account />} />
         <Route path="orders" element={<Account ordersView />} />
         <Route path="order/:id" element={<OrderDetail />} />
