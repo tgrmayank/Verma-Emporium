@@ -16,7 +16,7 @@ export function AuthProvider({ children }) {
     setProfile(data || null)
   }, [])
   const loadOrders = useCallback(async (uid) => {
-    const { data } = await supabase.from('orders').select('*, order_items(*), return_requests(*)').eq('user_id', uid).order('created_at', { ascending: false })
+    const { data } = await supabase.from('orders').select('*, order_items(*), order_events(*), return_requests(*, return_events(*))').eq('user_id', uid).order('created_at', { ascending: false })
     setOrders((data || []).map(rowToOrder))
   }, [])
 
