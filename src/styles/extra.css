@@ -39,3 +39,10 @@
 .qrc{display:inline-flex;gap:8px;align-items:center;font-size:14px}
 .qrs{width:100%;max-width:420px;display:grid;gap:10px}
 .pgf{display:grid;gap:14px}
+
+/* Home sections created from the admin panel */
+.bimg img{display:block;width:100%;height:auto}
+.ban .bph{display:grid}
+.ban.one{grid-template-columns:1fr}.ban.one .tx{align-items:center;text-align:center}
+@media(min-width:860px){.ban.rev>.bph,.ban.rev>.ph{order:2}}
+.pre{white-space:pre-line}.ctr{max-width:640px;margin:0 auto;text-align:center}
