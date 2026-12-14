@@ -46,7 +46,7 @@ function Summary() {
       <p className="ck-nt"><Icon n="ck.shield" s={16} /><span>{t('ck.total_note', 'The final amount is confirmed with you on WhatsApp before payment.')}</span></p>
     </details>)
 }
-const Trust = () => { const { t } = useSite(); return <div className="ck-tr"><span><Icon n="ck.lock" s={20} />{t('ck.t1', 'Secure Razorpay payments')}</span><span><Icon n="ck.truck" s={20} />{t('ck.t2', 'Free delivery in India')}</span><span><Icon n="ck.shield" s={20} />{t('ck.t3', 'No COD, prepaid only')}</span></div> }
+const Trust = () => { const { t } = useSite(); return <div className="ck-tr"><span><Icon n="ck.lock" s={20} />{t('ck.t1', 'Secure UPI payment')}</span><span><Icon n="ck.truck" s={20} />{t('ck.t2', 'Free delivery in India')}</span><span><Icon n="ck.shield" s={20} />{t('ck.t3', 'No COD, prepaid only')}</span></div> }
 
 function Field({ id, label, val, set, err, o = {}, hint }) {
   const { t } = useSite()
@@ -166,42 +166,37 @@ function AddressStep() {
 const AddrHtml = ({ a }) => <><b>{a.name}</b><span>+91 {a.phone}{a.alt ? ` · +91 ${a.alt}` : ''}</span><span>{a.house}, {a.area}{a.landmark ? ', ' + a.landmark : ''}</span><span>{a.city}, {a.state} – {a.pin}</span></>
 
 function PaymentStep() {
-  const { t, pay, c } = useSite()
-  const { cart, setCart, addr, chk, setChk, setLast, setCoupon } = useStore()
+  const { t, pay, c, byId } = useSite()
+  const { cart, setCart, addr, setChk, setCoupon } = useStore()
   const { refreshOrders } = useAuth()
   const { applied } = useCoupons()
   const nav = useNavigate()
   const [agree, setAgree] = useState(false), [err, setErr] = useState(''), [shake, setShake] = useState(false), [busy, setBusy] = useState(false)
-  const m = pay.find((x) => x.id === chk.pay) || pay[0]
+  const upi = pay.find((x) => x.id === 'upi')
+  const cfg = c('payment.upi', {}), off = !cfg.enabled || !cfg.upi_id
   usePageTitle(t('ck.payment', 'Payment'), 'short')
   const place = async () => {
     if (!agree) { setErr(t('ck.e_agree', 'Please tick the box to agree, then place your order.')); setShake(true); setTimeout(() => setShake(false), 700); return }
     if (!cart.length || !addr || busy) return
     if (!throttle('place', 3, 60000)) return setErr(t('ck.e_rate', 'Too many attempts. Please wait a minute and try again.'))
     setBusy(true); setErr('')
-    const { data: id, error } = await supabase.rpc('place_order', { p_items: cart.map((x) => ({ id: x.id, s: x.s, q: x.q })), p_addr: addr, p_coupon: applied ? applied.code : '', p_pay: m.title })
+    const { data: id, error } = await supabase.rpc('place_order', { p_items: cart.map((x) => ({ id: x.id, s: x.s, q: x.q })), p_addr: addr, p_coupon: applied ? applied.code : '', p_pay: 'UPI' })
     setBusy(false)
     if (error) return setErr(error.message)
-    const names = Object.fromEntries(idNames(cart))
-    setLast({ id, items: cart.map((x) => ({ n: names[x.id] || '', q: x.q, s: x.s || '' })), addr, pay: m.title, coupon: applied ? { code: applied.code, t: applied.title } : null })
-    setCart([]); setCoupon(''); setChk((s) => ({ ...s, ok: false })); refreshOrders(); nav('/checkout/done')
+    refreshOrders(); nav('/pay/' + id, { replace: true })      // order is saved as "Payment pending"; payment page opens
+    setCart([]); setCoupon(''); setChk((s) => ({ ...s, ok: false }))
   }
-  const { byId } = useSite()
-  const idNames = (cc) => cc.map((x) => [x.id, byId[x.id]?.name])
-  useBar([{ t: t('common.back', 'Back'), i: <Icon n="ck.back" s={18} />, to: '/checkout', cls: 'gl' }, { t: t('ck.place', 'Place order'), i: <Icon n="ck.lock" s={18} />, pri: 1, fn: place, disabled: busy }])
+  useBar([{ t: t('common.back', 'Back'), i: <Icon n="ck.back" s={18} />, to: '/checkout', cls: 'gl' }, { t: t('ck.place', 'Place order'), i: <Icon n="ck.lock" s={18} />, pri: 1, fn: place, disabled: busy || off }])
   return (
     <div className="w ck"><Steps cur={2} />
       <div className="ck-grid">
         <div className="ck-form">
           <section className="ck-card"><h2><Icon n="ck.pin" s={22} />{t('ck.delivering_to', 'Delivering to')}</h2><div className="ck-ad"><div><AddrHtml a={addr} /></div><Link className="ck-ch" to="/checkout"><Icon n="ck.edit" s={16} />{t('ck.change', 'Change')}</Link></div></section>
-          <section className="ck-card"><h2><Icon n="ck.card" s={22} />{t('ck.select_pay', 'Select payment method')}</h2>
-            <div role="radiogroup" aria-label="Payment method">
-              {pay.map((x) => (
-                <label className="ck-pm" key={x.id}><input type="radio" name="pm" value={x.id} checked={x.id === m.id} onChange={() => setChk((s) => ({ ...s, pay: x.id }))} />
-                  <span className="ck-pi"><Icon n={x.icon} s={24} /></span><span className="ck-pt"><b>{x.title}{x.tag ? <i className="ck-tg">{x.tag}</i> : null}</b><small>{x.description}</small></span><span className="ck-rd" aria-hidden="true" /></label>))}
-              <div className="ck-pm off" aria-disabled="true"><span className="ck-pi"><Icon n="ck.ban" s={24} /></span><span className="ck-pt"><b>{t('ck.cod', 'Cash on Delivery')}<i className="ck-tg no">{t('ck.cod_na', 'Not available')}</i></b><small>{t('ck.cod_note', 'All orders are prepaid')}</small></span></div>
-            </div>
-            <p className="ck-mh" aria-live="polite"><Icon n="ck.lock" s={18} /><span>{m.hint}</span></p></section>
+          <section className="ck-card"><h2><Icon n="ck.card" s={22} />{t('ck.pay_method_title', 'Payment method')}</h2>
+            <label className="ck-pm"><input type="radio" name="pm" checked readOnly />
+              <span className="ck-pi"><Icon n={(upi && upi.icon) || 'ck.upi'} s={24} /></span><span className="ck-pt"><b>{(upi && upi.title) || 'UPI'}<i className="ck-tg">{t('ck.only_upi', 'Only UPI')}</i></b><small>{t('ck.upi_sub', 'Scan a QR code with any UPI app')}</small></span><span className="ck-rd" aria-hidden="true" /></label>
+            <div className="ck-pm off" aria-disabled="true"><span className="ck-pi"><Icon n="ck.ban" s={24} /></span><span className="ck-pt"><b>{t('ck.cod', 'Cash on Delivery')}<i className="ck-tg no">{t('ck.cod_na', 'Not available')}</i></b><small>{t('ck.cod_note', 'All orders are prepaid')}</small></span></div>
+            <p className="ck-mh"><Icon n="ck.lock" s={18} /><span>{off ? t('pay.off_text', 'Please contact us on WhatsApp to complete your payment.') : t('ck.upi_hint', 'After you place the order, a QR code for the exact amount opens. Pay with any UPI app, then enter the transaction ID and upload the screenshot. Your order stays in Payment pending until we verify it (24 hours to 7 days).')}</span></p></section>
           <section className="ck-card"><label className={'ck-tm' + (shake ? ' bad' : '')}><input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); setErr('') }} />
             <span>{t('ck.agree_a', 'I agree to the')} <Link to="/terms" target="_blank">{t('acc.terms', 'Terms')}</Link>, <Link to="/payment" target="_blank">{t('ck.pay_policy', 'Payment Policy')}</Link> {t('acc.and', 'and')} <Link to="/returns" target="_blank">{t('ck.ret_policy', 'Returns & Exchange Policy')}</Link>. {t('ck.agree_b', 'I understand a full unboxing video is needed for any return claim.')}</span></label>
             <p className="ck-e" role="alert">{err}</p></section>
@@ -212,37 +207,11 @@ function PaymentStep() {
     </div>)
 }
 
-function DoneStep() {
-  const { t, c } = useSite()
-  const { chk } = useStore()
-  const o = chk.last
-  usePageTitle(t('ck.order_placed', 'Order placed'), 'short')
-  useBar(null)
-  if (!o) return <Navigate to="/" replace />
-  const a = o.addr, n = o.items.reduce((s, x) => s + (+x.q || 0), 0), num = c('contact', {}).wa
-  const msg = `${t('ck.wa_hello', 'Hello Verma Emporium, I want to place this order.')}\nOrder ID: ${o.id}\n\nItems:\n${o.items.map((x, i) => `${i + 1}. ${x.n}${x.s ? ' | Size: ' + x.s : ''} | Qty: ${x.q}`).join('\n')}\n\nDeliver to:\n${a.name}, +91 ${a.phone}\n${a.house}, ${a.area}${a.landmark ? ', ' + a.landmark : ''}\n${a.city}, ${a.state} - ${a.pin}${o.coupon ? `\n\nCoupon: ${o.coupon.code} (${o.coupon.t})` : ''}\n\nPayment preference: ${o.pay}`
-  return (
-    <div className="w ck"><Steps cur={3} />
-      <div className="ck-ok">
-        <svg className="ck-tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" /><path d="M15 27l8 8 14-16" /></svg>
-        <span className="k">{t('ck.one_last', 'One last step')}</span><h1>{t('ck.thanks', 'Thank you, {name}!', { name: a.name.split(' ')[0] })}</h1>
-        <p>{t('ck.done_text', 'Please send your order to us on WhatsApp using the button below. It is confirmed only after we reply and payment is received. Keep your order ID safe to track your order.')}</p>
-        <div className="ck-id"><span>{t('track.order_id', 'Order ID')}</span><b>{o.id}</b></div>
-        <div className="ck-cta"><a className="btn s" target="_blank" rel="noopener" href={wa(num, msg)}><WaIcon s={16} />{t('ck.send_wa', 'Send order on WhatsApp')}</a><Link className="btn" to="/shop">{t('ck.continue', 'Continue shopping')}</Link></div>
-      </div>
-      <div className="ck-dg">
-        <section className="ck-card"><h2><Icon n="ck.bag" s={22} />{t('ck.your_items', 'Your items')} <em>{n}</em></h2><ul className="ck-li">{o.items.map((x, i) => <li key={i}><div><b>{x.n}</b><small>{x.s ? `Size ${x.s} · ` : ''}Qty {x.q}</small></div></li>)}</ul></section>
-        <section className="ck-card"><h2><Icon n="ck.pin" s={22} />{t('ck.delivery_address', 'Delivery address')}</h2><div className="ck-ad"><div><AddrHtml a={a} /></div></div>
-          <p className="ck-mh"><Icon n="ck.card" s={18} /><span>{t('ck.pay_method', 'Payment method:')} <b>{o.pay}</b>. {t('ck.prepaid_only', 'Prepaid only')}.</span></p></section>
-      </div>
-    </div>)
-}
-
 export default function Checkout() {
   const { step } = useParams()
   const { cart, chk, addr } = useStore()
   const { complete, loading } = useAuth()
-  if (step === 'done') return <DoneStep />
+  if (step === 'done') return <Navigate to="/orders" replace />
   if (!cart.length) return <Navigate to="/cart" replace />
   if (loading) return null
   if (!complete) { setAfter('/checkout'); return <Navigate to="/account" replace /> }

@@ -63,7 +63,7 @@ export default function Cart() {
           <div className="kt-row"><span>{t('cart.styles', 'Styles')}</span><b>{rows.length}</b></div>
           <div className="kt-row"><span>{t('cart.pieces_label', 'Pieces')}</span><b>{n}</b></div>
           <div className="kt-row"><span>{t('cart.delivery', 'Delivery')}</span><b className="fr">{t('cart.delivery_val', 'Free across India')}</b></div>
-          <div className="kt-row"><span>{t('cart.payment', 'Payment')}</span><b>{t('cart.payment_val', 'Prepaid via Razorpay')}</b></div>
+          <div className="kt-row"><span>{t('cart.payment', 'Payment')}</span><b>{t('cart.payment_val', 'Prepaid by UPI')}</b></div>
           <div id="cprow">{applied ? <div className="kt-row"><span>{t('cart.coupon', 'Coupon')}</span><b className="fr">{applied.code} · {applied.title}</b></div> : null}</div>
           <CouponBox />
           <Link className="btn s kt-go" to="/checkout">{t('cart.proceed', 'Proceed to checkout')}</Link>
