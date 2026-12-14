@@ -10,8 +10,10 @@ import { INF } from '../components/brand'
 import { setAfter } from './Account'
 import { usePageTitle } from '../lib/hooks'
 import { cleanPh, wa } from '../lib/format'
+import { safeSvg } from '../lib/safe'
+import { throttle } from '../lib/throttle'
 
-const StIco = ({ body }) => <svg className="stx" viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: body || '' }} />
+const StIco = ({ body }) => <svg className="stx" viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: safeSvg(body) }} />
 
 function Steps({ cur }) {
   const { t } = useSite()
@@ -175,6 +177,7 @@ function PaymentStep() {
   const place = async () => {
     if (!agree) { setErr(t('ck.e_agree', 'Please tick the box to agree, then place your order.')); setShake(true); setTimeout(() => setShake(false), 700); return }
     if (!cart.length || !addr || busy) return
+    if (!throttle('place', 3, 60000)) return setErr(t('ck.e_rate', 'Too many attempts. Please wait a minute and try again.'))
     setBusy(true); setErr('')
     const { data: id, error } = await supabase.rpc('place_order', { p_items: cart.map((x) => ({ id: x.id, s: x.s, q: x.q })), p_addr: addr, p_coupon: applied ? applied.code : '', p_pay: m.title })
     setBusy(false)

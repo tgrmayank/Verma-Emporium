@@ -9,6 +9,7 @@ import { INF, GLOGO } from '../components/brand'
 import { usePageTitle } from '../lib/hooks'
 import { cleanPh, fmtD, wa } from '../lib/format'
 import { supabase } from '../lib/supabase'
+import { throttle } from '../lib/throttle'
 
 const AFTER = 've-after', PENDING = 've-consent-pending'
 export const setAfter = (p) => { try { sessionStorage.setItem(AFTER, p) } catch { /* */ } }
@@ -79,6 +80,7 @@ export default function Account({ ordersView }) {
 
   const google = async () => {
     if (!agree) { setErr(t('acc.e_tick', 'Please tick the box above to agree, then continue.')); setBad(true); setTimeout(() => setBad(false), 600); return }
+    if (!throttle('login', 5, 60000)) { setErr(t('acc.e_rate', 'Too many attempts. Please wait a minute and try again.')); return }
     setBusy(true); try { sessionStorage.setItem(PENDING, String(Date.now())) } catch { /* */ }
     const { error } = await A.signInGoogle(); if (error) { setErr(error.message); setBusy(false) }
   }
@@ -191,9 +193,11 @@ export function Track() {
     const phone = cleanPh(ph)
     if (id.trim().length < 3) return setErr(t('track.e_id', 'Please enter your order ID.'))
     if (!/^[6-9]\d{9}$/.test(phone)) return setErr(t('track.e_phone', 'Please enter the 10-digit mobile number used for the order.'))
+    if (!throttle('track', 5, 60000)) return setErr(t('track.e_rate', 'Too many attempts. Please wait a few minutes and try again.'))
     setErr(''); setBusy(true)
-    const { data } = supabase ? await supabase.rpc('track_order', { p_id: id.trim(), p_phone: phone }) : { data: null }
+    const { data, error } = supabase ? await supabase.rpc('track_order', { p_id: id.trim(), p_phone: phone }) : { data: null }
     setBusy(false)
+    if (error && /too many/i.test(error.message)) return setErr(t('track.e_rate', 'Too many attempts. Please wait a few minutes and try again.'))
     setRes(data ? { id: data.id, date: data.date, status: data.status, total: data.total, courier: data.courier, awb: data.awb, eta: data.eta, coupon: data.coupon, items: data.items, returns: [] } : null)
     setTimeout(() => out.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
   }

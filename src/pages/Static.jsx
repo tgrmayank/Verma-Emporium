@@ -3,6 +3,7 @@ import { useSite } from '../lib/content'
 import { Band, Icon, Html, WaIcon, useBar } from '../components/ui'
 import { usePageTitle } from '../lib/hooks'
 import { wa } from '../lib/format'
+import { safeUrl } from '../lib/safe'
 import NotFound from './NotFound'
 
 export function Policy({ slug: fixed }) {
@@ -63,7 +64,7 @@ export function Contact() {
       <div className="w ct2">
         <div>
           {rows.map((r, i) => <div className="ir" key={i}><span className="ib2"><Icon n={r[0]} s={22} /></span><div><b>{r[1]}</b><Html as="p" html={r[2]} /></div></div>)}
-          <a className="btn" target="_blank" rel="noopener" href={k.map_url}><Icon n="ic.pin" s={16} />{t('contact.map', 'Open in Google Maps')}</a>
+          <a className="btn" target="_blank" rel="noopener" href={safeUrl(k.map_url)}><Icon n="ic.pin" s={16} />{t('contact.map', 'Open in Google Maps')}</a>
         </div>
         <div>
           <h2 className="it" style={{ fontSize: 30 }}>{pg.form_title}</h2>
