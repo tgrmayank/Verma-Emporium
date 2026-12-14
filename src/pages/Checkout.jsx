@@ -5,7 +5,7 @@ import { useStore } from '../lib/store'
 import { useAuth } from '../lib/auth'
 import { useCoupons } from '../lib/coupons'
 import { supabase } from '../lib/supabase'
-import { Icon, Img, Sheet, WaIcon, useBar } from '../components/ui'
+import { EmptyState, Icon, Img, Sheet, WaIcon, useBar } from '../components/ui'
 import { INF } from '../components/brand'
 import { setAfter } from './Account'
 import { usePageTitle } from '../lib/hooks'
@@ -167,44 +167,39 @@ function AddressStep() {
 const AddrHtml = ({ a }) => <><b>{a.name}</b><span>+91 {a.phone}{a.alt ? ` · +91 ${a.alt}` : ''}</span><span>{a.house}, {a.area}{a.landmark ? ', ' + a.landmark : ''}</span><span>{a.city}, {a.state} – {a.pin}</span></>
 
 function PaymentStep() {
-  const { t, pay, c, byId } = useSite()
+  const { t, c } = useSite()
   const { cart, setCart, addr, setChk, setCoupon } = useStore()
   const { refreshOrders } = useAuth()
   const { applied } = useCoupons()
   const nav = useNavigate()
   const [agree, setAgree] = useState(false), [err, setErr] = useState(''), [shake, setShake] = useState(false), [busy, setBusy] = useState(false)
-  const upi = pay.find((x) => x.id === 'upi')
-  const cfg = c('payment.upi', {}), upiOn = !!(cfg.enabled && cfg.upi_id)
   const rzpOn = useRazorpayOn()
-  const [pick, setPick] = useState('rzp')
-  const method = rzpOn && (pick === 'rzp' || !upiOn) ? 'rzp' : 'upi'
-  const off = rzpOn === null || (!rzpOn && !upiOn)
   const lock = useRef(false) // blocks double tap
   usePageTitle(t('ck.payment', 'Payment'), 'short')
   const place = async () => {
+    if (rzpOn !== true) return
     if (!agree) { setErr(t('ck.e_agree', 'Please tick the box to agree, then place your order.')); setShake(true); setTimeout(() => setShake(false), 700); return }
-    if (!cart.length || !addr || busy || lock.current || off) return
+    if (!cart.length || !addr || busy || lock.current) return
     if (!throttle('place', 3, 60000)) return setErr(t('ck.e_rate', 'Too many attempts. Please wait a minute and try again.'))
     lock.current = true; setBusy(true); setErr('')
+    // only product id, size, quantity, address and coupon code go to the server. Prices and discount are calculated there.
     const { data: id, error } = await supabase.rpc('place_order', { p_items: cart.map((x) => ({ id: x.id, s: x.s, q: x.q })), p_addr: addr, p_coupon: applied ? applied.code : '', p_pay: 'UPI' })
     setBusy(false)
     if (error) { lock.current = false; return setErr(error.message) }
-    await refreshOrders(); nav('/pay/' + id + (method === 'upi' ? '?m=upi' : ''), { replace: true })      // order is saved as "Payment pending"; payment page opens
+    await refreshOrders(); nav('/pay/' + id, { replace: true })      // order is saved as "Payment pending"; the secure payment page opens
     setCart([]); setCoupon(''); setChk((s) => ({ ...s, ok: false }))
   }
-  useBar([{ t: t('common.back', 'Back'), i: <Icon n="ck.back" s={18} />, to: '/checkout', cls: 'gl' }, { t: t('ck.place', 'Place order'), i: <Icon n="ck.lock" s={18} />, pri: 1, fn: place, disabled: busy || off }])
+  useBar([{ t: t('common.back', 'Back'), i: <Icon n="ck.back" s={18} />, to: '/checkout', cls: 'gl' }, { t: t('ck.place', 'Place order'), i: <Icon n="ck.lock" s={18} />, pri: 1, fn: place, disabled: busy || rzpOn !== true }])
   return (
     <div className="w ck"><Steps cur={2} />
       <div className="ck-grid">
         <div className="ck-form">
           <section className="ck-card"><h2><Icon n="ck.pin" s={22} />{t('ck.delivering_to', 'Delivering to')}</h2><div className="ck-ad"><div><AddrHtml a={addr} /></div><Link className="ck-ch" to="/checkout"><Icon n="ck.edit" s={16} />{t('ck.change', 'Change')}</Link></div></section>
           <section className="ck-card"><h2><Icon n="ck.card" s={22} />{t('ck.pay_method_title', 'Payment method')}</h2>
-            {rzpOn ? <label className="ck-pm"><input type="radio" name="pm" checked={method === 'rzp'} onChange={() => setPick('rzp')} />
-              <span className="ck-pi"><Icon n="ck.card" s={24} /></span><span className="ck-pt"><b>{t('ck.online', 'Online payment')}</b><small>{t('ck.online_sub', 'UPI, cards, net banking, wallets (Razorpay)')}</small></span><span className="ck-rd" aria-hidden="true" /></label> : null}
-            {upiOn ? <label className="ck-pm"><input type="radio" name="pm" checked={method === 'upi'} onChange={() => setPick('upi')} />
-              <span className="ck-pi"><Icon n={(upi && upi.icon) || 'ck.upi'} s={24} /></span><span className="ck-pt"><b>{(upi && upi.title) || 'UPI'}{rzpOn ? null : <i className="ck-tg">{t('ck.only_upi', 'Only UPI')}</i>}</b><small>{t('ck.upi_sub', 'Scan a QR code with any UPI app')}</small></span><span className="ck-rd" aria-hidden="true" /></label> : null}
+            <label className="ck-pm"><input type="radio" name="pm" checked readOnly />
+              <span className="ck-pi"><Icon n="ck.card" s={24} /></span><span className="ck-pt"><b>{t('ck.online', 'Online payment')}</b><small>{t('ck.online_sub', 'UPI, cards, net banking, wallets (Razorpay)')}</small></span><span className="ck-rd" aria-hidden="true" /></label>
             <div className="ck-pm off" aria-disabled="true"><span className="ck-pi"><Icon n="ck.ban" s={24} /></span><span className="ck-pt"><b>{t('ck.cod', 'Cash on Delivery')}<i className="ck-tg no">{t('ck.cod_na', 'Not available')}</i></b><small>{t('ck.cod_note', 'All orders are prepaid')}</small></span></div>
-            <p className="ck-mh"><Icon n="ck.lock" s={18} /><span>{off ? t('pay.off_text', 'Please contact us on WhatsApp to complete your payment.') : method === 'rzp' ? t('ck.online_hint', 'After you place the order, the secure Razorpay payment opens. Your order is confirmed as soon as the payment succeeds.') : t('ck.upi_hint', 'After you place the order, a QR code for the exact amount opens. Pay with any UPI app, then enter the transaction ID and upload the screenshot. Your order stays in Payment pending until we verify it (24 hours to 7 days).')}</span></p></section>
+            <p className="ck-mh"><Icon n="ck.lock" s={18} /><span>{t('ck.online_hint', 'After you place the order, the secure Razorpay payment opens. Your order is confirmed as soon as the payment succeeds. Please pay within 30 minutes, otherwise the order is cancelled.')}</span></p></section>
           <section className="ck-card"><label className={'ck-tm' + (shake ? ' bad' : '')}><input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); setErr('') }} />
             <span>{t('ck.agree_a', 'I agree to the')} <Link to="/terms" target="_blank">{t('acc.terms', 'Terms')}</Link>, <Link to="/payment" target="_blank">{t('ck.pay_policy', 'Payment Policy')}</Link> {t('acc.and', 'and')} <Link to="/returns" target="_blank">{t('ck.ret_policy', 'Returns & Exchange Policy')}</Link>. {t('ck.agree_b', 'I understand a full unboxing video is needed for any return claim.')}</span></label>
             <p className="ck-e" role="alert">{err}</p></section>
@@ -215,14 +210,25 @@ function PaymentStep() {
     </div>)
 }
 
+/** Razorpay is OFF in the admin panel: nobody can place an order. The database blocks it too. */
+function Closed() {
+  const { t, c } = useSite()
+  return (
+    <div className="w vxw"><EmptyState k="find" title={t('ck.closed_title', 'Ordering is closed right now')} text={t('ck.closed_text', 'Online payment is switched off, so orders cannot be placed on the website. Please contact us on WhatsApp to place your order.')}>
+      <a className="btn s" target="_blank" rel="noopener" href={wa(c('contact', {}).wa, t('ck.closed_wa', 'Hello Verma Emporium, I want to place an order.'))}><WaIcon s={16} />{t('pay.wa', 'WhatsApp us')}</a>
+      <Link className="btn" to="/cart">{t('ck.back_cart', 'Back to cart')}</Link></EmptyState></div>)
+}
+
 export default function Checkout() {
   const { step } = useParams()
   const { cart, chk, addr } = useStore()
   const { complete, loading } = useAuth()
+  const rzpOn = useRazorpayOn()
   if (step === 'done') return <Navigate to="/orders" replace />
   if (!cart.length) return <Navigate to="/cart" replace />
   if (loading) return null
   if (!complete) { setAfter('/checkout'); return <Navigate to="/account" replace /> }
+  if (rzpOn === false) return <Closed />
   if (step === 'payment') return chk.ok && addr ? <PaymentStep /> : <Navigate to="/checkout" replace />
   return <AddressStep />
 }
