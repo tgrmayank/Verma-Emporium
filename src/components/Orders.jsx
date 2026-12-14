@@ -6,7 +6,6 @@ import { useAuth } from '../lib/auth'
 import { Icon, Img, useToast } from './ui'
 import { RvStar } from './Reviews'
 import { fmtD, fmtDT, money, STAGES } from '../lib/format'
-import { useRazorpayOn } from '../lib/payments'
 
 export const statusLabels = (t) => ({
   payment_pending: t('order.l_pay_pending', 'Payment pending'), placed: t('order.l_placed', 'Order placed'), confirmed: t('order.l_confirmed', 'Order confirmed'),
@@ -39,17 +38,15 @@ function Item({ x, full }) {
 
 function PayBox({ o }) {
   const { t } = useSite()
-  const rzpOn = useRazorpayOn()
   if (!o.payStatus || o.status === 'cancelled') return null
   const amt = o.total != null ? money(o.total) : null
   if (o.payStatus === 'paid') return <div className="pbx ok"><b>{t('pay.received', 'Payment received')}</b><span>{t('pay.received_sub', 'Thank you. Your payment has been verified.')}</span></div>
-  if (o.payStatus === 'submitted') return <div className="pbx wait"><b>{t('pay.verifying', 'Payment verification pending')}</b><span>{t('pay.verifying_sub', 'We are checking your payment. Your payment status is updated within 24 hours to 7 days.')}</span></div>
   const failed = o.payStatus === 'failed'
   return (
     <div className={'pbx ' + (failed ? 'bad' : 'due')}>
-      <b>{failed ? t('pay.failed', 'Payment could not be verified') : t('pay.pending', 'Payment pending')}</b>
-      <span>{rzpOn ? (failed ? t('pay.failed_online_sub', 'The payment did not go through. You can try again. If money was deducted, your bank returns it.') : t('pay.pending_online_sub', 'Complete the payment to confirm your order.')) : failed ? t('pay.failed_sub', 'Please submit the correct transaction ID and screenshot again.') : t('pay.pending_sub', 'Your order is confirmed only after we verify your UPI payment.')}{amt ? ` ${t('pay.amount', 'Amount')}: ${amt}.` : ''}</span>
-      {o.own && o.total != null ? <Link className="btn s sm" to={failed && !rzpOn ? `/pay/${o.id}/proof` : `/pay/${o.id}`}>{failed ? (rzpOn ? t('pay.retry', 'Try again') : t('pay.resubmit', 'Submit payment details')) : t('pay.pay_now', 'Pay now')}</Link> : null}
+      <b>{failed ? t('pay.failed_online', 'Payment failed') : t('pay.pending', 'Payment pending')}</b>
+      <span>{failed ? t('pay.failed_online_sub', 'The payment did not go through. You can try again. If money was deducted, your bank returns it.') : t('pay.pending_online_sub', 'Complete the payment to confirm your order.')} {t('pay.window_note', 'Pay within 30 minutes, otherwise the order is cancelled automatically.')}{amt ? ` ${t('pay.amount', 'Amount')}: ${amt}.` : ''}</span>
+      {o.own && o.total != null ? <Link className="btn s sm" to={`/pay/${o.id}`}>{failed ? t('pay.retry', 'Try again') : t('pay.pay_now', 'Pay now')}</Link> : null}
     </div>
   )
 }
@@ -70,7 +67,7 @@ export function OrderCard({ o, full }) {
     <article className="vxo tap" tabIndex={0} role="link" aria-label={`Order ${o.id}, view details`} onClick={(e) => { if (!e.target.closest('a')) nav('/order/' + encodeURIComponent(o.id)) }}
       onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); nav('/order/' + encodeURIComponent(o.id)) } }}>
       {head}<ul className="vxi">{items(false)}</ul>
-      {o.payStatus && o.payStatus !== 'paid' && o.status === 'payment_pending' ? <p className="vxeta"><Icon n="ck.card" s={16} /><span>{o.payStatus === 'submitted' ? t('pay.verifying', 'Payment verification pending') : o.payStatus === 'failed' ? t('pay.failed', 'Payment could not be verified') : t('pay.pending', 'Payment pending')}</span></p> : null}
+      {o.payStatus && o.payStatus !== 'paid' && o.status === 'payment_pending' ? <p className="vxeta"><Icon n="ck.card" s={16} /><span>{o.payStatus === 'failed' ? t('pay.failed_online', 'Payment failed') : t('pay.pending', 'Payment pending')}</span></p> : null}
       <div className="vxof"><div><span>{n} {noun}</span><b>{tot}</b></div><span className="vxmore">{t('order.view_details', 'View order details')} <Icon n="ic.arrow" s={16} /></span></div>
     </article>
   )
