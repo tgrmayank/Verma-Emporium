@@ -1,18 +1,23 @@
-import { db, json, Bad, handle, gateway, rzp, ownOrder, attemptsFor, reconcile } from './_lib.js'
+import { db, json, Bad, handle, gateway, rzp, ownOrder, attemptsFor, reconcile, expireOrder, ageMin, PAY_MINUTES } from './_lib.js'
 
 export const POST = handle(async (request) => {
   const sb = db()
   const { order } = await ownOrder(sb, request)
   const g = await gateway(sb)
-  if (!g?.enabled || !g.key_id || !g.key_secret) throw new Bad('Online payment is switched off right now.', 409)
   if (order.payment_status === 'paid') return json({ state: 'paid' })
   if (order.status !== 'payment_pending') throw new Bad('This order cannot be paid.', 409)
+
+  // 30 minute rule: late and unpaid orders are cancelled here (after asking Razorpay once more)
+  const ex = await expireOrder(sb, g, order)
+  if (ex === 'expired') throw new Bad('The 30 minute payment time is over, so this order was cancelled. Please place a new order.', 409)
+  if (ex !== 'open') return json({ state: ex })
+  if (ageMin(order) > PAY_MINUTES - 3) throw new Bad('Payment time is almost over. Please place a new order.', 409) // no payment can start right before the cancel time
+  if (!g?.enabled || !g.key_id || !g.key_secret) throw new Bad('Online payment is switched off right now. Please contact us on WhatsApp.', 409)
 
   // 1) already paid or in process? then never open a second payment
   const attempts = await attemptsFor(sb, order.id)
   const seen = await reconcile(sb, g, attempts)
   if (['paid', 'pending', 'review'].includes(seen)) return json({ state: seen })
-  if (order.payment_status === 'submitted' && seen !== 'failed') throw new Bad('Payment details are already submitted and being verified.', 409)
 
   // 2) amount comes only from the database
   const amount = Math.round(Number(order.total) * 100)

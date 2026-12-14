@@ -44,6 +44,8 @@ export async function ownOrder(sb, request) {
   if (!order) throw new Bad('Order not found.', 404)
   return { user: data.user, order, body }
 }
+export const PAY_MINUTES = 30
+export const ageMin = (o) => (Date.now() - new Date(o.created_at).getTime()) / 60000
 export const attemptsFor = async (sb, orderId) => must(await sb.from('razorpay_orders').select('*').eq('order_id', String(orderId))) || []
 
 /** record one Razorpay payment on the order. Captures it first if Razorpay has only authorised it. */
@@ -73,4 +75,12 @@ export async function reconcile(sb, g, attempts) {
     if (out === 'pending' || (out === 'failed' && seen === 'none')) seen = out
   }
   return seen
+}
+
+/** Order older than 30 min and still unpaid: ask Razorpay one last time, then cancel. Never cancels if money was received or is in process. */
+export async function expireOrder(sb, g, order) {
+  if (order.status !== 'payment_pending' || order.payment_status === 'paid' || ageMin(order) <= PAY_MINUTES) return 'open'
+  const seen = g?.key_id && g.key_secret ? await reconcile(sb, g, await attemptsFor(sb, order.id)) : 'none' // Razorpay error throws, so nothing is cancelled by mistake
+  if (['paid', 'pending', 'review'].includes(seen)) return seen
+  return must(await sb.rpc('ve_cancel_unpaid', { p_order: String(order.id) })) ? 'expired' : 'open'
 }
