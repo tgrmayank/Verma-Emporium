@@ -4,6 +4,7 @@ import { useSite } from '../lib/content'
 import { Icon, Img, EmptyState } from '../components/ui'
 import { ProductCard, NewCard } from '../components/Cards'
 import IndiaMap from '../components/IndiaMap'
+import CustomSection, { SmartLink } from '../components/HomeSections'
 import { usePageTitle } from '../lib/hooks'
 
 /* endless drag slider for “New Arrivals” (same behaviour as the original) */
@@ -42,7 +43,7 @@ export default function Home() {
   usePageTitle('')
   const hero = c('home.hero', {}), ban = c('home.banner', {}), why = c('home.why', [])
   const naCfg = c('home.new_arrivals', { mode: 'flagged', count: 8 })
-  const order = (c('home.sections', null) || SECTIONS.map((key) => ({ key, enabled: true }))).filter((x) => x.enabled !== false).map((x) => x.key)
+  const order = (c('home.sections', null) || SECTIONS.map((key) => ({ key, enabled: true }))).filter((x) => x.enabled !== false)
   const flagged = P.filter((p) => p.is_new_arrival).sort((a, b) => a.new_arrival_order - b.new_arrival_order)
   const latest = [...P].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, naCfg.count || 8)
   const na = naCfg.mode === 'latest' || !flagged.length ? (naCfg.mode === 'flagged' && flagged.length ? flagged : latest) : flagged
@@ -57,7 +58,7 @@ export default function Home() {
 
   const S = {
     hero: (
-      <Link key="hero" className="hero" to={hero.link || '/shop'} aria-label={t('home.hero_label', 'Shop the collection')}><Img src={hero.image} i={0} alt={hero.alt} /></Link>
+      <SmartLink key="hero" className="hero" to={hero.link} aria-label={t('home.hero_label', 'Shop the collection')}><Img src={hero.image} i={0} alt={hero.alt} /></SmartLink>
     ),
     new_arrivals: (
       <section key="na" className="na">
@@ -84,10 +85,10 @@ export default function Home() {
           <div className="hd"><span className="cap">{t('home.col_cap', 'Explore')}</span><h2 className="it">{t('home.col_title', 'Curated Collections')}</h2></div>
           <div className="cg">
             {tiles.map((x, i) => (
-              <Link key={x.slug} className="cc" to={'/shop/' + x.slug}>
+              <SmartLink key={x.slug} className="cc" to={x.link_url || '/shop/' + x.slug}>
                 <Img src={x.image_url} i={i + 1} alt={x.name} />
                 <div className="tx"><h3>{x.name}</h3><i className="ln" /><span className="sn">{t('home.shop_now', 'Shop now')} <Icon n="ic.arrow" s={16} /></span></div>
-              </Link>
+              </SmartLink>
             ))}
           </div>
         </div>
@@ -96,7 +97,7 @@ export default function Home() {
     banner: (
       <div key="ban" className="ban">
         <Img src={ban.image} i={10} alt={ban.title} />
-        <div className="tx"><span className="cap">{ban.caption}</span><h2 className="sp">{ban.title}</h2><Link className="btn s" to={ban.link || '/shop'}>{ban.button}<Icon n="ic.arrow" s={16} /></Link></div>
+        <div className="tx"><span className="cap">{ban.caption}</span><h2 className="sp">{ban.title}</h2><SmartLink className="btn s" to={ban.link}>{ban.button}<Icon n="ic.arrow" s={16} /></SmartLink></div>
       </div>
     ),
     featured: feat.length ? (
@@ -117,5 +118,5 @@ export default function Home() {
       </section>
     ),
   }
-  return <>{order.map((k) => S[k] || null)}</>
+  return <>{order.map((x, i) => (x.type ? <CustomSection key={x.key || 'c' + i} s={x} /> : S[x.key] || null))}</>
 }
