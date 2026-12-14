@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth'
 import { Icon, Img, useToast } from './ui'
 import { RvStar } from './Reviews'
 import { fmtD, fmtDT, money, STAGES } from '../lib/format'
+import { useRazorpayOn } from '../lib/payments'
 
 export const statusLabels = (t) => ({
   payment_pending: t('order.l_pay_pending', 'Payment pending'), placed: t('order.l_placed', 'Order placed'), confirmed: t('order.l_confirmed', 'Order confirmed'),
@@ -38,6 +39,7 @@ function Item({ x, full }) {
 
 function PayBox({ o }) {
   const { t } = useSite()
+  const rzpOn = useRazorpayOn()
   if (!o.payStatus || o.status === 'cancelled') return null
   const amt = o.total != null ? money(o.total) : null
   if (o.payStatus === 'paid') return <div className="pbx ok"><b>{t('pay.received', 'Payment received')}</b><span>{t('pay.received_sub', 'Thank you. Your payment has been verified.')}</span></div>
@@ -46,8 +48,8 @@ function PayBox({ o }) {
   return (
     <div className={'pbx ' + (failed ? 'bad' : 'due')}>
       <b>{failed ? t('pay.failed', 'Payment could not be verified') : t('pay.pending', 'Payment pending')}</b>
-      <span>{failed ? t('pay.failed_sub', 'Please submit the correct transaction ID and screenshot again.') : t('pay.pending_sub', 'Your order is confirmed only after we verify your UPI payment.')}{amt ? ` ${t('pay.amount', 'Amount')}: ${amt}.` : ''}</span>
-      {o.own && o.total != null ? <Link className="btn s sm" to={failed ? `/pay/${o.id}/proof` : `/pay/${o.id}`}>{failed ? t('pay.resubmit', 'Submit payment details') : t('pay.pay_now', 'Pay now')}</Link> : null}
+      <span>{rzpOn ? (failed ? t('pay.failed_online_sub', 'The payment did not go through. You can try again. If money was deducted, your bank returns it.') : t('pay.pending_online_sub', 'Complete the payment to confirm your order.')) : failed ? t('pay.failed_sub', 'Please submit the correct transaction ID and screenshot again.') : t('pay.pending_sub', 'Your order is confirmed only after we verify your UPI payment.')}{amt ? ` ${t('pay.amount', 'Amount')}: ${amt}.` : ''}</span>
+      {o.own && o.total != null ? <Link className="btn s sm" to={failed && !rzpOn ? `/pay/${o.id}/proof` : `/pay/${o.id}`}>{failed ? (rzpOn ? t('pay.retry', 'Try again') : t('pay.resubmit', 'Submit payment details')) : t('pay.pay_now', 'Pay now')}</Link> : null}
     </div>
   )
 }
