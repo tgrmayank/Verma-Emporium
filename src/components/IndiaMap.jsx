@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import INDIA from '../data/indiaMap.json'
 import { useSite } from '../lib/content'
+import { safeSvg } from '../lib/safe'
 
 const FULL = [-8, -8, 628, 686]
 export default function IndiaMap() {
@@ -83,7 +84,7 @@ export default function IndiaMap() {
               <div className="mpt"><b>{t('home.map_from', 'From {city}', { city: m.name })}</b><button type="button" className="mpb" onClick={() => setSel(-1)}>{t('home.map_full', 'Full map')}</button></div>
               <ul>{(m.items || []).map((it, j) => (
                 <li key={it.label + j} style={{ '--d': `${0.45 + j * 0.12}s` }}>
-                  <svg className="stx" viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: it.icon_body || '' }} /><span>{it.label}</span>
+                  <svg className="stx" viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: safeSvg(it.icon_body) }} /><span>{it.label}</span>
                 </li>))}</ul>
             </div>
           )}

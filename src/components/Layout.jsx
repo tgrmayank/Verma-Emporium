@@ -4,6 +4,7 @@ import { useSite } from '../lib/content'
 import { useStore } from '../lib/store'
 import { useAuth } from '../lib/auth'
 import { Icon, WaIcon, BottomBar, useToast } from './ui'
+import { safeUrl } from '../lib/safe'
 
 const CookieCtx = createContext(() => {})
 export const useCookiePrefs = () => useContext(CookieCtx)
@@ -149,13 +150,13 @@ function Footer() {
   const { complete } = useAuth()
   const { openPrefs } = { openPrefs: useCookiePrefs() }
   const brand = c('brand', {}), contact = c('contact', {}), soc = c('social', {}), fi = c('footer.icons', {})
-  const fb = soc.facebook_url || 'https://www.facebook.com/search/top?q=' + encodeURIComponent(soc.facebook_name || '')
+  const fb = safeUrl(soc.facebook_url) !== '#' && soc.facebook_url || 'https://www.facebook.com/search/top?q=' + encodeURIComponent(soc.facebook_name || '')
   const L = [
     soc.instagram && [`Instagram @${soc.instagram}`, `https://www.instagram.com/${soc.instagram}/`, IGI],
     [`Facebook ${soc.facebook_name || ''}`, fb, <Icon n="sh.facebook-logo" s={28} bare />],
     contact.email && [`Email ${contact.email}`, `mailto:${contact.email}`, MLI],
     [`WhatsApp ${contact.phone}`, `https://wa.me/${contact.wa}`, <WaIcon s={28} />],
-    [t('footer.maps', 'Open shop location in Google Maps'), contact.map_url, MPI],
+    [t('footer.maps', 'Open shop location in Google Maps'), safeUrl(contact.map_url), MPI],
   ].filter(Boolean)
   const acct = complete ? t('menu.my_account', 'My Account') : t('menu.login', 'Login')
   return (

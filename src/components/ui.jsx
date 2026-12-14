@@ -1,13 +1,14 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useSite } from '../lib/content'
+import { safeSvg } from '../lib/safe'
 
 /* ---------- Icon (icons are loaded from the database so the admin can change them) ---------- */
 export function Icon({ n, s = 20, bare, className }) {
   const { icons } = useSite()
   const d = icons[n]
   if (!d) return null
-  const common = { width: s, height: s, viewBox: d.vb, 'aria-hidden': true, dangerouslySetInnerHTML: { __html: d.body } }
+  const common = { width: s, height: s, viewBox: d.vb, 'aria-hidden': true, dangerouslySetInnerHTML: { __html: safeSvg(d.body) } }
   const cls = bare ? undefined : className || (n.startsWith('ck.') ? 'cki' : 'ic')
   if (d.mode === 'stroke' || d.mode === 'stroke17')
     return <svg className={cls} fill="none" stroke="currentColor" strokeWidth={d.sw || 1.5} strokeLinecap="round" strokeLinejoin="round" {...common} />
@@ -46,7 +47,7 @@ export function EmptyState({ k = 'box', title, text = '', children }) {
     <div className="emp2">
       <svg className="emi" viewBox="0 0 160 160" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <circle cx="80" cy="80" r="72" className="bgc" /><circle cx="80" cy="80" r="72" className="rg" />
-        <g dangerouslySetInnerHTML={{ __html: body }} />
+        <g dangerouslySetInnerHTML={{ __html: safeSvg(body) }} />
       </svg>
       <h3>{title}</h3><p>{text}</p>
       {children ? <div className="emb">{children}</div> : null}
@@ -123,7 +124,7 @@ export function Sheet({ title, onClose, foot, children }) {
   return (
     <div id="sx" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sxb" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="sxh"><b dangerouslySetInnerHTML={{ __html: title }} /><button type="button" aria-label={t('common.close', 'Close')} onClick={onClose}><Icon n="ic.x" s={22} /></button></div>
+        <div className="sxh"><b dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(title || '') }} /><button type="button" aria-label={t('common.close', 'Close')} onClick={onClose}><Icon n="ic.x" s={22} /></button></div>
         <div className="sxl">{children}</div>
         {foot ? <div className="sxf">{foot}</div> : null}
       </div>
