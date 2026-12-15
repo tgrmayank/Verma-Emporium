@@ -5,8 +5,10 @@ import { usePageTitle } from '../lib/hooks'
 import { wa } from '../lib/format'
 
 export default function NotFound() {
-  const { t, c } = useSite()
-  usePageTitle(t('nf.kicker', 'Page not found'), 'short')
+  const { t, c, settled } = useSite()
+  usePageTitle(settled ? t('nf.kicker', 'Page not found') : '', 'short')
+  /* while products / pages are still loading the page may simply not be there yet -> show nothing instead of flashing a 404 */
+  if (!settled) return null
   return (
     <div className="nf">
       <div className="nf4" aria-hidden="true">404</div><span className="k">{t('nf.kicker', 'Page not found')}</span>
