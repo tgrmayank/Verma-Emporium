@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import Seo from './Seo'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useSite } from '../lib/content'
 import { useStore } from '../lib/store'
@@ -258,6 +259,7 @@ export default function Layout() {
   }, [brand.favicon])
   return (
     <CookieCtx.Provider value={() => setPrefs(true)}>
+      <Seo />
       <Announce />
       <Header onMenu={setMenu} menuOpen={menu} />
       <MenuDrawer open={menu} onClose={() => setMenu(false)} />
