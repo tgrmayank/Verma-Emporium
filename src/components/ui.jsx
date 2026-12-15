@@ -20,7 +20,7 @@ export const WaIcon = ({ s = 16 }) => <Icon n="wa" s={s} />
 const COL = [['#7A2E3A', '#3B1220'], ['#2F4A4A', '#14262A'], ['#5B4A3A', '#2B2112'], ['#4A1F4A', '#1F0B24'], ['#8C6B4A', '#4A3728'], ['#9A4B2A', '#4A200F'], ['#8A2F5A', '#3A1030'], ['#3F5A3A', '#1A2A1A'], ['#B0673A', '#5A2E14'], ['#3A5A8A', '#142440'], ['#A8322E', '#4A1010'], ['#C47B1E', '#5A3308']]
 export function Img({ src, i = 0, alt = '' }) {
   const id = 'g' + useId().replace(/:/g, '')
-  if (src) return <div className="ph"><img src={src} alt={alt} loading="lazy" /></div>
+  if (src) return <div className="ph"><img src={src} alt={alt} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" {...(i === 0 ? { fetchpriority: 'high' } : null)} /></div>
   const c = COL[Math.abs(i) % COL.length]
   return (
     <div className="ph">
