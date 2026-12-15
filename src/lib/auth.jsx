@@ -53,9 +53,8 @@ export function AuthProvider({ children }) {
       signInGoogle: () => supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + '/account' } }),
       signOut: async () => { await supabase.auth.signOut(); setProfile(null); setOrders([]) },
       saveProfile: async ({ name, phone, consent }) => {
-        const patch = { id: session.user.id, email: session.user.email, name, phone, updated_at: new Date().toISOString() }
-        if (consent) patch.consent_at = new Date().toISOString()
-        const { error } = await supabase.from('profiles').upsert(patch)
+        // saved by a safe server function: the browser cannot touch other profile columns
+        const { error } = await supabase.rpc('save_profile', { p_name: name, p_phone: phone, p_consent: !!consent })
         if (error) throw error
         await loadProfile(session.user.id)
       },
