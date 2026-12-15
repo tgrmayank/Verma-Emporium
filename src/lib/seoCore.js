@@ -206,6 +206,7 @@ function productDesc(S, p) {
 
 /* ---------- visible-to-crawlers HTML (put inside #root; React replaces it when the app loads) ---------- */
 function bodyHtml(S, r, seo) {
+  if (r.kind === 'notfound') return '' // nothing visible first: the app decides (and never flashes a 404 while data loads)
   const o = S.origin, L = (p, t) => `<a href="${esc(o + p)}">${esc(t)}</a>`
   const plist = (list) => `<ul>${list.slice(0, 60).map((p) => `<li>${L('/product/' + p.slug, p.name)}${p.priceLabel ? ' – ' + esc(p.priceLabel) : ''}${p.cat ? ' (' + esc(p.cat.name) + ')' : ''}${p.imgs[0] ? `<br><img src="${esc(absUrl(p.imgs[0], o))}" alt="${esc(p.name)}" width="160" loading="lazy">` : ''}</li>`).join('')}</ul>`
   const nav = `<nav aria-label="Main">${[L('/', 'Home'), L('/shop', 'Shop All'), ...S.cats.filter((x) => x.show_in_menu !== false).map((x) => L('/shop/' + x.slug, x.name)), L('/about', 'About'), L('/contact', 'Contact'), ...S.pages.map((x) => L('/' + x.slug, x.footer_label || x.title))].join(' · ')}</nav>`

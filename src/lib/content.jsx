@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { supabase } from './supabase'
 import DEF from '../data/defaults.json'
 import ICONS from '../data/icons.json'
@@ -10,39 +10,98 @@ export const useSite = () => useContext(Ctx)
 const byKey = (rows, f = (r) => r.value) => Object.fromEntries((rows || []).map((r) => [r.key, f(r)]))
 const ok = (r) => (r && !r.error && Array.isArray(r.data) ? r.data : null)
 
-export function SiteProvider({ children }) {
-  const [db, setDb] = useState({})
-  const [products, setProducts] = useState([])
-  const [ratings, setRatings] = useState({})
-  const [ready, setReady] = useState(!supabase)
+/* ---------- API cache ----------
+   Public catalogue data (products, categories, texts, icons...) is kept in the visitor's browser.
+   - Cache younger than TTL  -> no API call at all, the page paints instantly from the cache.
+   - Cache older than TTL    -> page paints instantly from the cache, fresh data is fetched quietly in the background
+                                and the screen only re-renders if something really changed.
+   - No cache (first visit)  -> the products/categories load first (phase 1), the rest (phase 2) follows. */
+const CACHE_KEY = 've-api-v1', TTL = 5 * 60 * 1000
+const readCache = () => {
+  try {
+    const s = localStorage.getItem(CACHE_KEY) || sessionStorage.getItem(CACHE_KEY)
+    const o = s && JSON.parse(s)
+    return o && o.d && typeof o.d === 'object' ? o : null
+  } catch { return null }
+}
+const writeCache = (o) => {
+  let s; try { s = JSON.stringify(o) } catch { return }
+  try { localStorage.setItem(CACHE_KEY, s) } catch { try { sessionStorage.setItem(CACHE_KEY, s) } catch { /* storage full or blocked – site still works */ } }
+}
 
-  const load = useCallback(async () => {
-    if (!supabase) return
-    const q = (t, f = (x) => x) => f(supabase.from(t).select('*')).then((r) => r, () => null)
-    const [content, texts, icons, cats, pages, coupons, pay, states, markets, mitems, prods, rat] = await Promise.all([
-      q('site_content'), q('site_texts'), q('site_icons'),
-      q('categories', (x) => x.order('sort_order')), q('pages', (x) => x.order('sort_order')),
-      q('coupons'), q('payment_methods', (x) => x.order('sort_order')), q('states', (x) => x.order('sort_order')),
-      q('markets', (x) => x.order('sort_order')), q('market_items', (x) => x.order('sort_order')),
-      q('products', (x) => x.order('sort_order').order('created_at', { ascending: false })),
-      q('product_ratings'),
-    ])
-    const d = {}
-    if (ok(content)) d.content = byKey(ok(content))
-    if (ok(texts)) d.texts = byKey(ok(texts))
-    if (ok(icons)) d.icons = byKey(ok(icons), (r) => ({ mode: r.mode, vb: r.view_box, sw: r.stroke_width, body: r.body }))
-    if (ok(cats)?.length) d.categories = ok(cats)
-    if (ok(pages)?.length) d.pages = ok(pages)
-    if (ok(coupons)) d.coupons = ok(coupons)
-    if (ok(pay)?.length) d.pay = ok(pay)
-    if (ok(states)?.length) d.states = ok(states)
-    if (ok(markets)?.length) d.markets = ok(markets).map((m) => ({ ...m, items: (ok(mitems) || []).filter((i) => i.market_id === m.id) }))
-    setDb(d)
-    setProducts(ok(prods) || [])
-    setRatings(Object.fromEntries((ok(rat) || []).map((r) => [r.product_id, { avg: +r.avg_rating, cnt: r.review_count }])))
-    setReady(true)
+const ORD = (x) => x.order('sort_order')
+const TABLES = {
+  content: ['site_content'], texts: ['site_texts'], icons: ['site_icons'], cats: ['categories', ORD], pages: ['pages', ORD],
+  coupons: ['coupons'], pay: ['payment_methods', ORD], states: ['states', ORD], markets: ['markets', ORD], mitems: ['market_items', ORD],
+  prods: ['products', (x) => x.order('sort_order').order('created_at', { ascending: false })], rat: ['product_ratings'],
+}
+const PHASES = [
+  ['prods', 'cats', 'content', 'texts', 'icons', 'rat'], // what the first screen needs
+  ['pages', 'coupons', 'pay', 'states', 'markets', 'mitems'],
+]
+const fetchKeys = async (keys) => {
+  const res = await Promise.all(keys.map((k) => {
+    const [t, f = (x) => x] = TABLES[k]
+    return f(supabase.from(t).select('*')).then((r) => ok(r), () => null)
+  }))
+  return Object.fromEntries(keys.map((k, i) => [k, res[i]]))
+}
+
+/* raw rows -> the shapes the site uses (same rules as before) */
+function build(r) {
+  const d = {}
+  if (r.content) d.content = byKey(r.content)
+  if (r.texts) d.texts = byKey(r.texts)
+  if (r.icons) d.icons = byKey(r.icons, (x) => ({ mode: x.mode, vb: x.view_box, sw: x.stroke_width, body: x.body }))
+  if (r.cats?.length) d.categories = r.cats
+  if (r.pages?.length) d.pages = r.pages
+  if (r.coupons) d.coupons = r.coupons
+  if (r.pay?.length) d.pay = r.pay
+  if (r.states?.length) d.states = r.states
+  if (r.markets?.length) d.markets = r.markets.map((m) => ({ ...m, items: (r.mitems || []).filter((i) => i.market_id === m.id) }))
+  return {
+    d, products: r.prods || [],
+    ratings: Object.fromEntries((r.rat || []).map((x) => [x.product_id, { avg: +x.avg_rating, cnt: x.review_count }])),
+  }
+}
+
+export function SiteProvider({ children }) {
+  const [boot] = useState(() => { if (!supabase) return null; const c = readCache(); return c ? { raw: c.d, t: c.t || 0, ...build(c.d) } : null })
+  const [db, setDb] = useState(boot ? boot.d : {})
+  const [products, setProducts] = useState(boot ? boot.products : [])
+  const [ratings, setRatings] = useState(boot ? boot.ratings : {})
+  const [ready, setReady] = useState(!supabase || !!boot)
+  const [settled, setSettled] = useState(!supabase || !!boot) // every table has been loaded (or came from the cache)
+  const raw = useRef(boot ? boot.raw : {})
+  const busy = useRef(null)
+
+  const apply = (r) => { const b = build(r); setDb(b.d); setProducts(b.products); setRatings(b.ratings) }
+
+  const load = useCallback((force) => {
+    if (!supabase) return Promise.resolve()
+    if (busy.current) return busy.current
+    const c = readCache()
+    if (!force && c && c.t && Date.now() - c.t < TTL) { setReady(true); setSettled(true); return Promise.resolve() } // fresh cache: no API call
+    const run = (async () => {
+      try {
+        for (const keys of PHASES) {
+          const got = await fetchKeys(keys)
+          const next = { ...raw.current }
+          keys.forEach((k) => { if (got[k]) next[k] = got[k] }) // a table that failed keeps its previous (cached) rows
+          const changed = JSON.stringify(next) !== JSON.stringify(raw.current)
+          raw.current = next
+          if (changed) apply(next)
+          setReady(true)
+          if (keys !== PHASES[PHASES.length - 1]) writeCache({ t: 0, d: next }) // t:0 = show instantly next time, but still refresh
+        }
+        writeCache({ t: Date.now(), d: raw.current })
+      } finally { setReady(true); setSettled(true); busy.current = null }
+    })()
+    busy.current = run
+    return run
   }, [])
   useEffect(() => { load() }, [load])
+  const reload = useCallback(() => load(true), [load])
 
   const value = useMemo(() => {
     const content = { ...DEF.content, ...(db.content || {}) }
@@ -70,8 +129,8 @@ export function SiteProvider({ children }) {
     })
     const byId = Object.fromEntries(P.map((p) => [p.id, p]))
     const bySlug = Object.fromEntries(P.map((p) => [p.slug, p]))
-    return { content, c, t, icons, categories, pages, coupons, pay, states, markets, P, byId, bySlug, catBySlug, catById, ratings, ready, reload: load }
-  }, [db, products, ratings, ready, load])
+    return { content, c, t, icons, categories, pages, coupons, pay, states, markets, P, byId, bySlug, catBySlug, catById, ratings, ready, settled, reload }
+  }, [db, products, ratings, ready, settled, reload])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
