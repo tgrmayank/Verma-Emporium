@@ -25,6 +25,7 @@ export async function getSite() {
       safe(rest('products', 'select=*&order=sort_order.asc,created_at.desc')), safe(rest('product_ratings')),
     ])
   }
+  if (SB() && KEY() && !prods && cache) return cache.v // database hiccup: last good copy is better than a wrong 404
   const c = { ...DEF.content, ...Object.fromEntries((content || []).map((r) => [r.key, r.value])) }
   const categories = (cats && cats.length ? cats : DEF.categories).filter((x) => x.active !== false).map((x) => ({ ...x, sizes: x.sizes || [] }))
   const v = {
