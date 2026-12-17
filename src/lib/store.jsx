@@ -11,15 +11,20 @@ export function StoreProvider({ children }) {
   const mem = useRef({})
   const fnOk = !!(consent && consent.fn)
   // Saved-data cookies accepted -> localStorage (stays after closing). Otherwise -> sessionStorage (survives refresh, cleared when the tab closes).
-  const store = () => (fnOk ? localStorage : sessionStorage)
-  const load = (k, d) => { try { return JSON.parse(store().getItem(k)) ?? mem.current[k] ?? d } catch { return mem.current[k] ?? d } }
+  // Cart + wishlist are essential shop functions -> always kept in localStorage (stay after the browser/tab is closed).
+  const ALWAYS = ['ve-cart', 've-wish']
+  const rd = (st, k) => { try { return JSON.parse(st.getItem(k)) } catch { return null } }
+  const load = (k, d) => {
+    if (ALWAYS.includes(k)) { const v = rd(localStorage, k) ?? rd(sessionStorage, k); return Array.isArray(v) ? v : (mem.current[k] ?? d) }
+    try { return JSON.parse((fnOk ? localStorage : sessionStorage).getItem(k)) ?? mem.current[k] ?? d } catch { return mem.current[k] ?? d }
+  }
   const [cart, setCartS] = useState(() => load('ve-cart', []))
   const [wish, setWishS] = useState(() => load('ve-wish', []))
   const [couponCode, setCouponS] = useState(() => (load('ve-coupon', {}) || {}).code || '')
   const [addr, setAddrS] = useState(() => { const a = load('ve-addr', null); return a && !Array.isArray(a) ? a : null })
   const [chk, setChk] = useState({ ok: false, pay: 'upi', last: (() => { const l = load('ve-last', null); return l && !Array.isArray(l) ? l : null })() })
 
-  const save = useCallback((k, v) => { mem.current[k] = v; try { (fnOk ? localStorage : sessionStorage).setItem(k, JSON.stringify(v)) } catch { /* ignore */ } }, [fnOk])
+  const save = useCallback((k, v) => { mem.current[k] = v; try { (fnOk || ALWAYS.includes(k) ? localStorage : sessionStorage).setItem(k, JSON.stringify(v)) } catch { /* ignore */ } }, [fnOk])
   const setCart = (v) => { setCartS(v); save('ve-cart', v) }
   const setWish = (v) => { setWishS(v); save('ve-wish', v) }
   const setCoupon = (code) => { setCouponS(code); save('ve-coupon', code ? { code } : []) }
@@ -31,7 +36,7 @@ export function StoreProvider({ children }) {
     try { localStorage.setItem(CK, JSON.stringify(c)) } catch { /* ignore */ }
     setConsentState(c)
     if (fn) { try { localStorage.setItem('ve-cart', JSON.stringify(cart)); localStorage.setItem('ve-wish', JSON.stringify(wish)) } catch { /* ignore */ } }
-    else { try { ['ve-cart', 've-wish', 've-addr', 've-last', 've-coupon', 've-orders', 've-reviews'].forEach((k) => localStorage.removeItem(k)) } catch { /* ignore */ } }
+    else { try { ['ve-addr', 've-last', 've-coupon', 've-orders', 've-reviews'].forEach((k) => localStorage.removeItem(k)) } catch { /* ignore */ } }
   }
   const wipe = () => {
     setCartS([]); setWishS([]); setCouponS(''); setAddrS(null); setChk({ ok: false, pay: 'upi', last: null }); mem.current = {}
