@@ -47,7 +47,7 @@ function PayBox({ o }) {
   return (
     <div className={'pbx ' + (failed ? 'bad' : 'due')}>
       <b>{failed ? t('pay.failed_online', 'Payment failed') : t('pay.pending', 'Payment pending')}</b>
-      <span>{failed ? t('pay.failed_online_sub', 'The payment did not go through. You can try again. If money was deducted, your bank returns it.') : t('pay.pending_online_sub', 'Complete the payment to confirm your order.')} {t('pay.window_note', 'Pay within 30 minutes, otherwise the order is cancelled automatically.')}{amt ? ` ${t('pay.amount', 'Amount')}: ${amt}.` : ''}</span>
+      <span>{failed ? t('pay.failed_online_sub', 'The payment did not go through. You can try again. If money was deducted, your bank returns it.') : t('pay.pending_online_sub', 'Complete the payment to confirm your order.')}{amt ? ` ${t('pay.amount', 'Amount')}: ${amt}.` : ''}</span>
       {o.own && o.total != null ? <Link className="btn s sm" to={`/pay/${o.id}`}>{failed ? t('pay.retry', 'Try again') : t('pay.pay_now', 'Pay now')}</Link> : null}
     </div>
   )
@@ -66,10 +66,7 @@ function PayTimer({ o }) {
   useEffect(() => { if (waiting && over && o.own) payApi('rzp-status', { orderId: o.id }).then(() => refreshOrders()).catch(() => {}) }, [waiting, over, o.id]) // eslint-disable-line
   if (o.status === 'cancelled' && o.payStatus !== 'paid') return <p className="vxcn">{REFUND_NOTE}</p>
   if (!waiting) return null
-  const s = Math.max(0, Math.ceil(left / 1000))
-  return left > 0
-    ? <p className="vxeta" role="timer"><Icon n="ck.card" s={16} /><span>Complete your payment within <b>{String(Math.floor(s / 60)).padStart(2, '0')}:{String(s % 60).padStart(2, '0')}</b>, or this order will be cancelled.</span></p>
-    : <p className="vxcn">The 30-minute payment window has expired and this order is being cancelled. {REFUND_NOTE}</p>
+  return null
 }
 
 export function OrderCard({ o, full }) {
