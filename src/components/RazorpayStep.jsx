@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useSite } from '../lib/content'
 import { useAuth } from '../lib/auth'
 import { payApi, loadRazorpay, PAY_MS } from '../lib/payments'
@@ -15,6 +16,7 @@ export default function RazorpayStep({ o, num }) {
   const [err, setErr] = useState(''), [last, setLast] = useState('none')
   const [now, setNow] = useState(Date.now())
   const lock = useRef(false) // blocks double tap
+  const loc = useLocation(), autoRef = useRef(!!(loc.state && loc.state.auto)) // true only right after "Place order"
   const left = new Date(o.date).getTime() + PAY_MS - now
 
   const done = async (s) => {
@@ -56,6 +58,13 @@ export default function RazorpayStep({ o, num }) {
     } catch (x) { setErr(x.message); free(); refreshOrders() }
   }
 
+  // right after "Place order": open the Razorpay window by itself (once). Later visits from My Orders show the normal Pay now page.
+  useEffect(() => {
+    if (!autoRef.current || state !== 'ready' || over || left <= 3 * 60000) return
+    autoRef.current = false
+    try { history.replaceState({ ...history.state, usr: null }, '') } catch { /* ignore */ }
+    pay()
+  }, [state]) // eslint-disable-line
   const failed = o.payStatus === 'failed' || last === 'failed'
   const can = state === 'ready' && !over && left > 3 * 60000
   useBar([
