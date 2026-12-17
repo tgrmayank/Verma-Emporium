@@ -27,7 +27,14 @@ export default function RazorpayStep({ o, num }) {
     setErr(''); setState('checking')
     try { await done((await payApi('rzp-status', { orderId: o.id })).state) } catch (x) { setErr(x.message); setState('ready') }
   }
-  useEffect(() => { check() }, [o.id]) // eslint-disable-line
+  useEffect(() => {
+    if (autoRef.current) { // just placed: a new order has no payment yet, so open Razorpay at once (rzp-create also checks for earlier payments)
+      autoRef.current = false
+      try { history.replaceState({ ...history.state, usr: null }, '') } catch { /* ignore */ }
+      pay(); return
+    }
+    check()
+  }, [o.id]) // eslint-disable-line
   useEffect(() => {
     if (state !== 'pending') return
     const id = setTimeout(check, 8000); return () => clearTimeout(id)
@@ -41,8 +48,7 @@ export default function RazorpayStep({ o, num }) {
     lock.current = true; setErr(''); setState('busy')
     const free = (s = 'ready') => { lock.current = false; setState(s) }
     try {
-      await loadRazorpay()
-      const d = await payApi('rzp-create', { orderId: o.id })
+      const [, d] = await Promise.all([loadRazorpay(), payApi('rzp-create', { orderId: o.id })]) // in parallel: faster
       if (!d.rzpOrderId) { await done(d.state); lock.current = false; return }
       const box = new window.Razorpay({
         key: d.keyId, order_id: d.rzpOrderId, amount: d.amount, currency: 'INR',
@@ -58,13 +64,6 @@ export default function RazorpayStep({ o, num }) {
     } catch (x) { setErr(x.message); free(); refreshOrders() }
   }
 
-  // right after "Place order": open the Razorpay window by itself (once). Later visits from My Orders show the normal Pay now page.
-  useEffect(() => {
-    if (!autoRef.current || state !== 'ready' || over || left <= 3 * 60000) return
-    autoRef.current = false
-    try { history.replaceState({ ...history.state, usr: null }, '') } catch { /* ignore */ }
-    pay()
-  }, [state]) // eslint-disable-line
   const failed = o.payStatus === 'failed' || last === 'failed'
   const can = state === 'ready' && !over && left > 3 * 60000
   useBar([
