@@ -30,3 +30,8 @@ export const loadRazorpay = () => new Promise((ok, no) => {
   s.onerror = () => { s.remove(); no(new Error('Could not load the payment window. Check your internet and try again.')) }
   document.body.appendChild(s)
 })
+
+/* start creating the Razorpay order as soon as the shop order is saved, so the gateway opens faster */
+const early = {}
+export const prefetchPay = (id) => { early[id] = payApi('rzp-create', { orderId: id }); early[id].catch(() => {}) }
+export const takePay = (id) => { const p = early[id]; delete early[id]; return p || payApi('rzp-create', { orderId: id }) }
