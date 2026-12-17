@@ -47,6 +47,9 @@ export const POST = handle(async (request) => {
   const c = cap?.[0]
   if (!c || new Date(c.expires_at) < new Date() || c.answer !== hash(cid, String(b.captcha || '').trim())) throw new Bad('The captcha is wrong or has expired. Please try the new one.')
   if (orderId.length < 3 || !/^[6-9]\d{9}$/.test(phone)) return json({ order: null })
+  // per-order limit, so one order id cannot be tried with many phone numbers from many IPs
+  const { data: allowed } = await sb.rpc('ve_rate_ok', { p_key: 'trackid:' + orderId.toUpperCase(), p_max: 8, p_secs: 900 })
+  if (allowed === false) throw new Bad('Too many attempts for this order. Please wait 15 minutes.', 429)
 
   const { data: rows, error } = await sb.from('orders').select('*, order_items(*)').in('id', [orderId, orderId.toUpperCase()]).limit(1)
   if (error) throw error
