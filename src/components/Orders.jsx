@@ -18,7 +18,8 @@ export const statusLabels = (t) => ({
 export function Stepper({ o }) {
   const { t } = useSite()
   if (o.status === 'cancelled') return <p className="vxcn">{t('order.cancelled_note', 'This order was cancelled.')}</p>
-  const at = o.status === 'out_for_delivery' ? 'shipped' : o.status === 'placed' ? 'payment_pending' : o.status
+  const at0 = o.status === 'out_for_delivery' ? 'shipped' : o.status === 'placed' ? 'payment_pending' : o.status
+  const at = o.payStatus === 'paid' && at0 === 'payment_pending' ? 'confirmed' : at0
   const i = Math.max(0, STAGES.indexOf(at))
   const L = { payment_pending: t('order.s_payment', 'Payment'), confirmed: t('order.s_confirmed', 'Confirmed'), packed: t('order.s_packed', 'Packed'), shipped: t('order.s_shipped', 'Shipped'), delivered: t('order.s_delivered', 'Delivered') }
   return <ol className="vxsp" aria-label="Order progress">{STAGES.map((k, j) => <li key={k} className={j < i ? 'd' : j === i ? 'c' : ''}><i /><span>{L[k]}</span></li>)}</ol>
@@ -76,8 +77,11 @@ export function OrderCard({ o, full }) {
   const n = o.items.reduce((a, x) => a + (+x.q || 0), 0)
   const tot = o.total == null ? t('order.tbc', 'To be confirmed') : money(o.total)
   const ST = statusLabels(t)
+  const paidNow = o.payStatus === 'paid' && (o.status === 'payment_pending' || o.status === 'placed')
+  const shownSt = paidNow ? 'placed' : o.status
+  const evs = (o.events || []).filter((e) => !(o.payStatus === 'paid' && e.status === 'payment_pending'))
   const head = (
-    <div className="vxoh"><div><span className="vxol">{t('order.order', 'Order')}</span><b>{o.id}</b><span>{t('order.placed_on', 'Placed on {d}', { d: fmtD(o.date) })}</span></div><em className={'vxp ' + o.status}>{ST[o.status] || o.status}</em></div>
+    <div className="vxoh"><div><span className="vxol">{t('order.order', 'Order')}</span><b>{o.id}</b><span>{t('order.placed_on', 'Placed on {d}', { d: fmtD(o.date) })}</span></div><em className={'vxp ' + shownSt}>{ST[shownSt] || shownSt}</em></div>
   )
   const items = (big) => o.items.map((x, i) => <Item key={i} x={x} full={big} />)
   const noun = n === 1 ? t('order.item', 'item') : t('order.items', 'items')
@@ -109,10 +113,10 @@ export function OrderCard({ o, full }) {
         {+o.discount > 0 ? <p><Icon n="ph.seal-check" s={15} /><span>{t('order.saved', 'You saved')} <b>{money(o.discount)}</b></span></p> : null}
         {o.courier ? <p><Icon n="ph.truck" s={15} /><span>{o.courier}{o.awb ? ` · ${t('order.tracking_no', 'Tracking no.')} ${o.awb}` : ''}</span></p> : null}
       </div>
-      {o.events && o.events.length ? (
+      {evs.length ? (
         <>
           <h3 className="vxsh">{t('order.updates', 'Order updates')}</h3>
-          <ol className="otl">{o.events.map((e) => (
+          <ol className="otl">{evs.map((e) => (
             <li key={e.id || e.created_at}><i /><div><b>{ST[e.status] || e.status}</b><small>{fmtDT(e.created_at)}{e.location ? ` · ${e.location}` : ''}</small>{e.message ? <p>{e.message}</p> : null}</div></li>))}</ol>
         </>) : null}
     </article>
