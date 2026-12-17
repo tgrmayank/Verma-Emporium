@@ -39,6 +39,8 @@ export async function ownOrder(sb, request) {
   const token = (request.headers.get('authorization') || '').replace(/^Bearer /, '')
   const { data } = token ? await sb.auth.getUser(token) : { data: null }
   if (!data?.user) throw new Bad('Please login again.', 401)
+  const { data: allowed } = await sb.rpc('ve_rate_ok', { p_key: 'pay:' + data.user.id, p_max: 30, p_secs: 60 })
+  if (allowed === false) throw new Bad('Too many attempts. Please wait a minute.', 429)
   const body = await request.json().catch(() => ({}))
   const order = body.orderId ? must(await sb.from('orders').select('*').eq('id', String(body.orderId)).eq('user_id', data.user.id).maybeSingle()) : null
   if (!order) throw new Bad('Order not found.', 404)
