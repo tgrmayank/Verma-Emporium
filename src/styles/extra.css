@@ -46,3 +46,6 @@
 .ban.one{grid-template-columns:1fr}.ban.one .tx{align-items:center;text-align:center}
 @media(min-width:860px){.ban.rev>.bph,.ban.rev>.ph{order:2}}
 .pre{white-space:pre-line}.ctr{max-width:640px;margin:0 auto;text-align:center}
+
+/* keeps the footer at the bottom while a page is still loading (no jump to the top on refresh) */
+#app{min-height:70vh}
