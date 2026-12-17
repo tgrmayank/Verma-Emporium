@@ -8,7 +8,6 @@ import { OrderCard, ReturnPanel } from '../components/Orders'
 import { INF, GLOGO } from '../components/brand'
 import { usePageTitle } from '../lib/hooks'
 import { cleanPh, fmtD, wa } from '../lib/format'
-import { supabase } from '../lib/supabase'
 import { throttle } from '../lib/throttle'
 
 const AFTER = 've-after', PENDING = 've-consent-pending'
@@ -84,7 +83,7 @@ export default function Account({ ordersView }) {
     setBusy(true); try { sessionStorage.setItem(PENDING, String(Date.now())) } catch { /* */ }
     const { error } = await A.signInGoogle(); if (error) { setErr(error.message); setBusy(false) }
   }
-  const doDelete = async () => { await A.deleteAccount(); S.wipe(); setView('profile'); toast(t('acc.deleted', 'Your data has been deleted')) }
+  const doDelete = async () => { try { await A.deleteAccount() } catch { toast('Could not delete your account. Please try again.'); return } S.wipe(); setView('profile'); toast(t('acc.deleted', 'Your data has been deleted')) }
 
   let body
   if (A.loading) body = null
@@ -145,7 +144,7 @@ export default function Account({ ordersView }) {
         {orderTabs}
         <section className="vxm" aria-live="polite">{V}</section>
         <div className="vxz"><div className="vxh">{t('acc.session', 'Session and privacy')}</div>
-          <div className="vxzr"><div><b>{t('acc.logout', 'Log out')}</b><span>{t('acc.logout_sub', 'Sign out on this device. Your account stays saved.')}</span></div><button type="button" className="btn sm" onClick={async () => { await A.signOut(); toast(t('acc.logged_out', 'You are logged out')) }}>{t('acc.logout', 'Log out')}</button></div>
+          <div className="vxzr"><div><b>{t('acc.logout', 'Log out')}</b><span>{t('acc.logout_sub', 'Sign out on this device. Your account stays saved.')}</span></div><button type="button" className="btn sm" onClick={async () => { await A.signOut(); S.wipe(); toast(t('acc.logged_out', 'You are logged out')) }}>{t('acc.logout', 'Log out')}</button></div>
           <div className="vxzr"><div><b>{t('acc.del_title', 'Delete my data')}</b><span>{t('acc.del_sub', 'Permanently remove your account data from our systems.')}</span></div><button type="button" className="btn sm dgo" onClick={() => setView('del')}>{t('acc.del_title', 'Delete my data')}</button></div></div>
       </div>)
   }
@@ -185,6 +184,10 @@ export function Track() {
   const [id, setId] = useState(''), [ph, setPh] = useState(''), [err, setErr] = useState(''), [res, setRes] = useState(undefined), [busy, setBusy] = useState(false)
   const num = c('contact', {}).wa
   const out = useRef()
+  const [cap, setCap] = useState(null), [code, setCode] = useState('')
+  const newCaptcha = () => { setCode(''); setCap(null); fetch('/api/track').then((r) => (r.ok ? r.json() : null)).then(setCap, () => setCap(null)) }
+  useEffect(() => { newCaptcha() }, [])
+  const ST = { payment_pending: 'Payment pending', confirmed: 'Confirmed', packed: 'Packed', shipped: 'Shipped', out_for_delivery: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled' }
   usePageTitle(t('track.title', 'Track Your Order'))
   useEffect(() => { if (complete) nav('/orders', { replace: true }) }, [complete, nav])
   useEffect(() => { if (profile?.phone) setPh(profile.phone) }, [profile])
@@ -194,11 +197,15 @@ export function Track() {
     if (id.trim().length < 3) return setErr(t('track.e_id', 'Please enter your order ID.'))
     if (!/^[6-9]\d{9}$/.test(phone)) return setErr(t('track.e_phone', 'Please enter the 10-digit mobile number used for the order.'))
     if (!throttle('track', 5, 60000)) return setErr(t('track.e_rate', 'Too many attempts. Please wait a few minutes and try again.'))
-    setErr(''); setBusy(true)
-    const { data, error } = supabase ? await supabase.rpc('track_order', { p_id: id.trim(), p_phone: phone }) : { data: null }
-    setBusy(false)
-    if (error && /too many/i.test(error.message)) return setErr(t('track.e_rate', 'Too many attempts. Please wait a few minutes and try again.'))
-    setRes(data ? { id: data.id, date: data.date, status: data.status, total: data.total, discount: data.discount, payStatus: data.payment_status, location: data.location, message: data.message, events: data.events || [], courier: data.courier, awb: data.awb, eta: data.eta, coupon: data.coupon, items: data.items, returns: [] } : null)
+    if (!/^\d{5}$/.test(code.trim())) return setErr(t('track.e_captcha', 'Please enter the 5-digit captcha.'))
+    setErr(''); setBusy(true); setRes(undefined)
+    try {
+      const r = await fetch('/api/track', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ orderId: id.trim(), phone, captchaId: cap?.id, captcha: code.trim() }) })
+      const d = await r.json()
+      if (!r.ok) throw new Error(d.error)
+      setRes(d.order)
+    } catch (x) { setErr(x.message || t('track.e_fail', 'Could not check right now. Please try again.')) }
+    setBusy(false); newCaptcha()
     setTimeout(() => out.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
   }
   useBar([{ t: 'WhatsApp', i: <WaIcon s={18} />, href: wa(num, t('track.wa_msg', 'Hello Verma Emporium, I need help with my order.')), ext: 1, cls: 'gl' }, { t: t('track.btn', 'Track order'), i: <Icon n="ic.truck" s={18} />, pri: 1, fn: () => go() }])
@@ -210,11 +217,22 @@ export function Track() {
           <form className="vxf" id="tf" noValidate onSubmit={go}>
             <label>{t('track.order_id', 'Order ID')}<input value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" autoCapitalize="characters" maxLength={24} placeholder="e.g. VE240101-1001" required /></label>
             <label>{t('acc.mobile', 'Mobile number')}<div className="ph2"><span>{INF}+91</span><input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={14} value={ph} onChange={(e) => setPh(e.target.value)} placeholder={t('acc.ten_digit', '10-digit number')} required /></div></label>
+            <label>{t('track.captcha', 'Enter the code shown')}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>{cap ? <img src={cap.image} alt="Captcha" width="190" height="60" /> : <span>…</span>}<button type="button" className="btn sm" onClick={newCaptcha}>{t('track.new_code', 'New code')}</button></div>
+              <input inputMode="numeric" autoComplete="off" maxLength={5} value={code} onChange={(e) => setCode(e.target.value)} required /></label>
             <p className="vxe" role="alert">{err}</p>
             <button className="btn s mv" type="submit" disabled={busy}>{t('track.btn', 'Track order')}</button>
           </form></div>
         <div className="vxres" ref={out} aria-live="polite">
-          {res ? <OrderCard o={res} full /> : null}
+          {res ? (
+            <div className="vxc">
+              <p><b>{fmtD(res.date)}</b></p>
+              <p><b>{ST[res.status] || res.status}</b></p>
+              {res.items.map((x, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, textAlign: 'left' }}>
+                  {x.image ? <img src={x.image} alt={x.name} width="64" height="80" style={{ objectFit: 'cover' }} /> : null}<span>{x.name}</span>
+                </div>))}
+            </div>) : null}
           {res === null ? <EmptyState k="find" title={t('order.nf', 'Order not found')} text={t('track.nf_text', 'We could not find an order with these details. Please check your order ID and mobile number, or ask us on WhatsApp.')}><a className="btn s" href={`https://wa.me/${num}`} target="_blank" rel="noopener">{t('common.chat_whatsapp', 'Chat on WhatsApp')}</a></EmptyState> : null}
         </div>
       </div>
