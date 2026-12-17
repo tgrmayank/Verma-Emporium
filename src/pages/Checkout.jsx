@@ -118,7 +118,7 @@ function AddressStep() {
     })
   }
   const next = (e) => {
-    e && e.preventDefault()
+    if (e && typeof e.preventDefault === 'function') e.preventDefault()
     const E = {}, name = v.name.trim().replace(/\s+/g, ' '), ph = cleanPh(v.phone), alt = cleanPh(v.alt)
     if (name.length < 2) E.name = t('ck.e_name', 'Please enter the full name.')
     if (!/^[6-9]\d{9}$/.test(ph)) E.phone = t('ck.e_phone', 'Please enter a valid 10-digit mobile number.')
@@ -129,7 +129,6 @@ function AddressStep() {
     if (!v.house.trim()) E.house = t('ck.e_house', 'Please enter your house or flat number.')
     if (v.area.trim().length < 3) E.area = t('ck.e_area', 'Please enter your area or street.')
     setEr(E); const first = Object.keys(E)[0]
-    alert(first ? 'TEST - ye field sahi karo:\n' + Object.values(E).join('\n') : 'TEST - address sahi hai, ab payment page khulna chahiye') // TEMP: baad mein hata dena
     if (first) { const el = document.getElementById({ name: 'an', phone: 'ap', alt: 'aq', pin: 'ak', city: 'ac', state: 'asb', house: 'ah', area: 'ar' }[first]); el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }); return }
     const d = { ...v, name, phone: ph, alt, city: v.city.trim(), house: v.house.trim(), area: v.area.trim(), landmark: v.landmark.trim() }
     setAddr(d, v.save); setChk((s) => ({ ...s, ok: true })); nav('/checkout/payment')
