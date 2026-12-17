@@ -12,7 +12,7 @@ import { usePageTitle } from '../lib/hooks'
 import { cleanPh, wa } from '../lib/format'
 import { safeSvg } from '../lib/safe'
 import { throttle } from '../lib/throttle'
-import { useRazorpayOn, loadRazorpay } from '../lib/payments'
+import { useRazorpayOn, loadRazorpay, prefetchPay } from '../lib/payments'
 
 const StIco = ({ body }) => <svg className="stx" viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: safeSvg(body) }} />
 
@@ -179,7 +179,7 @@ function PaymentStep() {
   useEffect(() => { loadRazorpay().catch(() => {}) }, []) // download the Razorpay script early so the window opens faster
   const place = async () => {
     if (rzpOn !== true) return
-    if (!agree) { setErr(t('ck.e_agree', 'Please tick the box to agree, then place your order.')); setShake(true); setTimeout(() => setShake(false), 700); return }
+    if (!agree) { setErr(t('ck.e_agree', 'Please tick the box to agree, then place your order.')); setShake(true); setTimeout(() => setShake(false), 700); document.querySelector('.ck-tm')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return }
     if (!cart.length || !addr || busy || lock.current) return
     if (!throttle('place', 3, 60000)) return setErr(t('ck.e_rate', 'Too many attempts. Please wait a minute and try again.'))
     lock.current = true; setBusy(true); setErr('')
@@ -187,6 +187,7 @@ function PaymentStep() {
     const { data: id, error } = await supabase.rpc('place_order', { p_items: cart.map((x) => ({ id: x.id, s: x.s, q: x.q })), p_addr: addr, p_coupon: applied ? applied.code : '', p_pay: 'UPI' })
     setBusy(false)
     if (error) { lock.current = false; return setErr(error.message) }
+    prefetchPay(id)
     nav('/pay/' + id, { replace: true, state: { auto: true } })      // order is saved as "Payment pending"; the secure payment page opens
     setCart([]); setCoupon(''); setChk((s) => ({ ...s, ok: false }))
   }
@@ -197,7 +198,7 @@ function PaymentStep() {
         <div className="ck-form">
           <section className="ck-card"><h2><Icon n="ck.pin" s={22} />{t('ck.delivering_to', 'Delivering to')}</h2><div className="ck-ad"><div><AddrHtml a={addr} /></div><Link className="ck-ch" to="/checkout"><Icon n="ck.edit" s={16} />{t('ck.change', 'Change')}</Link></div></section>
           <section className="ck-card"><h2><Icon n="ck.card" s={22} />{t('ck.pay_method_title', 'Payment method')}</h2>
-            <label className="ck-pm"><input type="radio" name="pm" checked readOnly />
+            <label className="ck-pm"><input type="radio" name="pm" checked readOnly onClick={place} />
               <span className="ck-pi"><Icon n="ck.card" s={24} /></span><span className="ck-pt"><b>{t('ck.online', 'Online payment')}</b><small>{t('ck.online_sub', 'UPI, cards, net banking, wallets (Razorpay)')}</small></span><span className="ck-rd" aria-hidden="true" /></label>
             <div className="ck-pm off" aria-disabled="true"><span className="ck-pi"><Icon n="ck.ban" s={24} /></span><span className="ck-pt"><b>{t('ck.cod', 'Cash on Delivery')}<i className="ck-tg no">{t('ck.cod_na', 'Not available')}</i></b><small>{t('ck.cod_note', 'All orders are prepaid')}</small></span></div>
             <p className="ck-mh"><Icon n="ck.lock" s={18} /><span>{t('ck.online_hint', 'After you place the order, the secure Razorpay payment opens. Your order is confirmed as soon as the payment succeeds. Please pay within 30 minutes, otherwise the order is cancelled.')}</span></p></section>
