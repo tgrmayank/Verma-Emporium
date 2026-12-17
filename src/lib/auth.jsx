@@ -58,7 +58,7 @@ export function AuthProvider({ children }) {
         if (error) throw error
         await loadProfile(session.user.id)
       },
-      deleteAccount: async () => { await supabase.rpc('delete_my_account'); await supabase.auth.signOut(); setProfile(null); setOrders([]) },
+      deleteAccount: async () => { const { error } = await supabase.rpc('delete_my_account'); if (error) throw error; await supabase.auth.signOut(); setProfile(null); setOrders([]) },
       refreshOrders: () => session && loadOrders(session.user.id),
     }
   }, [session, profile, orders, loading, loadProfile, loadOrders])
