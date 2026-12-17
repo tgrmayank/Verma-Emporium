@@ -186,7 +186,7 @@ function PaymentStep() {
     const { data: id, error } = await supabase.rpc('place_order', { p_items: cart.map((x) => ({ id: x.id, s: x.s, q: x.q })), p_addr: addr, p_coupon: applied ? applied.code : '', p_pay: 'UPI' })
     setBusy(false)
     if (error) { lock.current = false; return setErr(error.message) }
-    await refreshOrders(); nav('/pay/' + id, { replace: true })      // order is saved as "Payment pending"; the secure payment page opens
+    await refreshOrders(); nav('/pay/' + id, { replace: true, state: { auto: true } })      // order is saved as "Payment pending"; the secure payment page opens
     setCart([]); setCoupon(''); setChk((s) => ({ ...s, ok: false }))
   }
   useBar([{ t: t('common.back', 'Back'), i: <Icon n="ck.back" s={18} />, to: '/checkout', cls: 'gl' }, { t: t('ck.place', 'Place order'), i: <Icon n="ck.lock" s={18} />, pri: 1, fn: place, disabled: busy || rzpOn !== true }])
