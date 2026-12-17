@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useSite } from '../lib/content'
 import { useAuth } from '../lib/auth'
 import { Icon, Img, useToast } from './ui'
+import { OrderBill } from './Bill'
 import { RvStar } from './Reviews'
 import { fmtD, fmtDT, money, STAGES } from '../lib/format'
 
@@ -96,6 +97,7 @@ export function OrderCard({ o, full }) {
     <article className="vxo">
       {head}<Stepper o={o} />
       <PayTimer o={o} />
+      <OrderBill o={o} />
       <PayBox o={o} />
       {o.status !== 'cancelled' && o.status !== 'delivered' && o.eta ? <p className="vxeta"><Icon n="ph.truck" s={16} /><span>{t('order.expected', 'Expected by')} <b>{fmtD(o.eta)}</b></span></p> : null}
       {o.location || o.message ? <p className="vxeta"><Icon n="ic.pin" s={16} /><span>{o.location ? <b>{o.location}</b> : null}{o.location && o.message ? ' · ' : ''}{o.message}</span></p> : null}

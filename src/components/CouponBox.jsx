@@ -38,7 +38,7 @@ export default function CouponBox() {
         </div>
       )}
       {sheet ? (
-        <Sheet title={t('coupon.sheet_title', 'Coupons &amp; offers')} onClose={() => setSheet(false)}>
+        <Sheet title={t('coupon.sheet_title', 'Coupons & offers')} onClose={() => setSheet(false)}>
           <div className="cpli">
             {cp.list.map((x) => {
               const why = cp.check(x), on = c && c.code === x.code
