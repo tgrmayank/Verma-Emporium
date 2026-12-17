@@ -10,7 +10,7 @@ export const rowToOrder = (o) => ({
   id: o.id, phone: o.phone, acct: o.acct_phone, date: o.created_at, status: o.status, total: o.total, subtotal: o.subtotal, discount: o.discount,
   courier: o.courier, awb: o.awb, eta: o.eta, deliveredAt: o.delivered_at, pay: o.pay_method, addr: o.address,
   coupon: o.coupon_code ? { code: o.coupon_code, t: o.coupon_title } : null,
-  items: (o.order_items || []).map((i) => ({ n: i.name, q: i.qty, s: i.size || '', pid: i.product_id })),
+  items: (o.order_items || []).map((i) => ({ n: i.name, q: i.qty, s: i.size || '', pid: i.product_id, price: i.price ?? i.unit_price ?? null })),
   own: true, payStatus: o.payment_status, location: o.current_location, message: o.status_message,
   events: (o.order_events || []).slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at)),
   returns: (o.return_requests || []).map((r) => ({ ...r, events: (r.return_events || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)) })).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)),
