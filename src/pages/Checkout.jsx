@@ -7,9 +7,11 @@ import { useCoupons } from '../lib/coupons'
 import { supabase } from '../lib/supabase'
 import { EmptyState, Icon, Img, Sheet, WaIcon, useBar } from '../components/ui'
 import { INF } from '../components/brand'
+import Bill from '../components/Bill'
+import CouponBox from '../components/CouponBox'
 import { setAfter } from './Account'
 import { usePageTitle } from '../lib/hooks'
-import { cleanPh, wa } from '../lib/format'
+import { cleanPh, money, wa } from '../lib/format'
 import { safeSvg } from '../lib/safe'
 import { throttle } from '../lib/throttle'
 import { useRazorpayOn, loadRazorpay, prefetchPay } from '../lib/payments'
@@ -35,16 +37,18 @@ function Summary() {
   const { applied } = useCoupons()
   const rows = cart.map((x) => ({ x, p: byId[x.id] })).filter((r) => r.p)
   const n = rows.reduce((a, r) => a + r.x.q, 0)
+  const lines = rows.map(({ x, p }) => ({ name: p.name, q: x.q, price: p.price == null ? null : Number(p.price) }))
+  const sum = lines.some((l) => l.price == null) ? null : lines.reduce((a, l) => a + l.price * l.q, 0)
+  // shown for the customer only: the server calculates the real amount in place_order()
+  const off = !applied || sum == null ? 0 : applied.kind === 'flat' ? Math.min(Number(applied.value), sum) : Math.round((sum * Number(applied.value)) / 100)
   return (
     <details className="ck-sum" open={typeof innerWidth !== 'undefined' && innerWidth >= 900 ? true : undefined}>
       <summary><span><Icon n="ck.bag" s={20} />{t('ck.summary', 'Order summary')} <em>{n} {n === 1 ? t('cart.piece', 'piece') : t('cart.pieces', 'pieces')}</em></span><Icon n="ck.chev" s={18} /></summary>
       <ul className="ck-li">{rows.map(({ x, p }, i) => (
         <li key={i}><Link className="ck-th" to={'/product/' + p.slug} aria-label={p.name}><Img src={p.imgs[0]} i={P.indexOf(p)} alt={p.name} /></Link>
-          <div><b>{p.name}</b><small>{x.s ? `${p.sizeLabel} ${x.s} · ` : ''}Qty {x.q}</small></div></li>))}</ul>
-      <div className="ck-rw"><span>{t('cart.delivery', 'Delivery')}</span><b className="fr">{t('cart.delivery_val', 'Free across India')}</b></div>
-      <div className="ck-rw"><span>{t('cart.payment', 'Payment')}</span><b>{t('ck.prepaid_only', 'Prepaid only')}</b></div>
-      {applied ? <div className="ck-rw"><span>{t('cart.coupon', 'Coupon')} {applied.code}</span><b className="fr">{applied.title}</b></div> : null}
-      <p className="ck-nt"><Icon n="ck.shield" s={16} /><span>{t('ck.total_note', 'The final amount is confirmed with you on WhatsApp before payment.')}</span></p>
+          <div><b>{p.name}</b><small>{x.s ? `${p.sizeLabel} ${x.s} · ` : ''}Qty {x.q}{p.price != null ? ` · ${money(p.price)} each` : ''}</small></div></li>))}</ul>
+      <Bill rows={lines} subtotal={sum} discount={off} total={sum == null ? null : sum - off} code={applied?.code} />
+      <p className="ck-nt"><Icon n="ck.shield" s={16} /><span>{sum == null ? t('ck.total_note', 'The final amount is confirmed with you on WhatsApp before payment.') : 'Prepaid orders only. No extra delivery charges.'}</span></p>
     </details>)
 }
 const Trust = () => { const { t } = useSite(); return <div className="ck-tr"><span><Icon n="ck.lock" s={20} />{t('ck.t1_secure', 'Secure payment')}</span><span><Icon n="ck.truck" s={20} />{t('ck.t2', 'Free delivery in India')}</span><span><Icon n="ck.shield" s={20} />{t('ck.t3', 'No COD, prepaid only')}</span></div> }
@@ -197,6 +201,7 @@ function PaymentStep() {
       <div className="ck-grid">
         <div className="ck-form">
           <section className="ck-card"><h2><Icon n="ck.pin" s={22} />{t('ck.delivering_to', 'Delivering to')}</h2><div className="ck-ad"><div><AddrHtml a={addr} /></div><Link className="ck-ch" to="/checkout"><Icon n="ck.edit" s={16} />{t('ck.change', 'Change')}</Link></div></section>
+          <section className="ck-card"><h2><Icon n="ph.seal-check" s={22} />Coupons &amp; offers</h2><CouponBox /></section>
           <section className="ck-card"><h2><Icon n="ck.card" s={22} />{t('ck.pay_method_title', 'Payment method')}</h2>
             <label className="ck-pm"><input type="radio" name="pm" checked readOnly onClick={place} />
               <span className="ck-pi"><Icon n="ck.card" s={24} /></span><span className="ck-pt"><b>{t('ck.online', 'Online payment')}</b><small>{t('ck.online_sub', 'UPI, cards, net banking, wallets (Razorpay)')}</small></span><span className="ck-rd" aria-hidden="true" /></label>
