@@ -12,7 +12,7 @@ import { usePageTitle } from '../lib/hooks'
 import { cleanPh, wa } from '../lib/format'
 import { safeSvg } from '../lib/safe'
 import { throttle } from '../lib/throttle'
-import { useRazorpayOn } from '../lib/payments'
+import { useRazorpayOn, loadRazorpay } from '../lib/payments'
 
 const StIco = ({ body }) => <svg className="stx" viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: safeSvg(body) }} />
 
@@ -176,6 +176,7 @@ function PaymentStep() {
   const rzpOn = useRazorpayOn()
   const lock = useRef(false) // blocks double tap
   usePageTitle(t('ck.payment', 'Payment'), 'short')
+  useEffect(() => { loadRazorpay().catch(() => {}) }, []) // download the Razorpay script early so the window opens faster
   const place = async () => {
     if (rzpOn !== true) return
     if (!agree) { setErr(t('ck.e_agree', 'Please tick the box to agree, then place your order.')); setShake(true); setTimeout(() => setShake(false), 700); return }
@@ -186,7 +187,7 @@ function PaymentStep() {
     const { data: id, error } = await supabase.rpc('place_order', { p_items: cart.map((x) => ({ id: x.id, s: x.s, q: x.q })), p_addr: addr, p_coupon: applied ? applied.code : '', p_pay: 'UPI' })
     setBusy(false)
     if (error) { lock.current = false; return setErr(error.message) }
-    await refreshOrders(); nav('/pay/' + id, { replace: true, state: { auto: true } })      // order is saved as "Payment pending"; the secure payment page opens
+    nav('/pay/' + id, { replace: true, state: { auto: true } })      // order is saved as "Payment pending"; the secure payment page opens
     setCart([]); setCoupon(''); setChk((s) => ({ ...s, ok: false }))
   }
   useBar([{ t: t('common.back', 'Back'), i: <Icon n="ck.back" s={18} />, to: '/checkout', cls: 'gl' }, { t: t('ck.place', 'Place order'), i: <Icon n="ck.lock" s={18} />, pri: 1, fn: place, disabled: busy || rzpOn !== true }])
