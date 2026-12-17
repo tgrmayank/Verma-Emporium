@@ -2,15 +2,12 @@ import { Link } from 'react-router-dom'
 import { useSite } from '../lib/content'
 import { useStore } from '../lib/store'
 import { Icon, Img, EmptyState, useBar, useToast } from '../components/ui'
-import CouponBox from '../components/CouponBox'
-import { useCoupons } from '../lib/coupons'
 import { usePageTitle } from '../lib/hooks'
 
 export default function Cart() {
   const { t, byId, P } = useSite()
   const { cart, setCart, wish, setWish } = useStore()
   const toast = useToast()
-  const { applied } = useCoupons()
   usePageTitle(t('cart.title', 'Your cart'))
   const rows = cart.map((x, k) => ({ x, k, p: byId[x.id] })).filter((r) => r.p)
   const n = rows.reduce((a, r) => a + r.x.q, 0)
@@ -60,12 +57,10 @@ export default function Cart() {
         </div>
         <aside className="kt-sum" aria-label="Order summary">
           <h2>{t('cart.summary', 'Order summary')}</h2>
-          <CouponBox />
           <div className="kt-row"><span>{t('cart.styles', 'Styles')}</span><b>{rows.length}</b></div>
           <div className="kt-row"><span>{t('cart.pieces_label', 'Pieces')}</span><b>{n}</b></div>
           <div className="kt-row"><span>{t('cart.delivery', 'Delivery')}</span><b className="fr">{t('cart.delivery_val', 'Free across India')}</b></div>
           <div className="kt-row"><span>{t('cart.payment', 'Payment')}</span><b>{t('cart.payment_val', 'Prepaid by UPI')}</b></div>
-          <div id="cprow">{applied ? <div className="kt-row"><span>{t('cart.coupon', 'Coupon')}</span><b className="fr">{applied.code} · {applied.title}</b></div> : null}</div>
           <Link className="btn s kt-go" to="/checkout">{t('cart.proceed', 'Proceed to checkout')}</Link>
           <div className="kt-trust">
             <Link to="/shipping"><Icon n="ph.truck" s={22} /><span>{t('cart.trust1', 'Free delivery')}</span></Link>
