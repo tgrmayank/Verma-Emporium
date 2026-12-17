@@ -10,14 +10,16 @@ export function StoreProvider({ children }) {
   const [consent, setConsentState] = useState(readConsent)
   const mem = useRef({})
   const fnOk = !!(consent && consent.fn)
-  const load = (k, d) => { try { return fnOk ? JSON.parse(localStorage.getItem(k)) ?? mem.current[k] ?? d : mem.current[k] ?? d } catch { return mem.current[k] ?? d } }
+  // Saved-data cookies accepted -> localStorage (stays after closing). Otherwise -> sessionStorage (survives refresh, cleared when the tab closes).
+  const store = () => (fnOk ? localStorage : sessionStorage)
+  const load = (k, d) => { try { return JSON.parse(store().getItem(k)) ?? mem.current[k] ?? d } catch { return mem.current[k] ?? d } }
   const [cart, setCartS] = useState(() => load('ve-cart', []))
   const [wish, setWishS] = useState(() => load('ve-wish', []))
   const [couponCode, setCouponS] = useState(() => (load('ve-coupon', {}) || {}).code || '')
   const [addr, setAddrS] = useState(() => { const a = load('ve-addr', null); return a && !Array.isArray(a) ? a : null })
   const [chk, setChk] = useState({ ok: false, pay: 'upi', last: (() => { const l = load('ve-last', null); return l && !Array.isArray(l) ? l : null })() })
 
-  const save = useCallback((k, v) => { mem.current[k] = v; if (!fnOk) return; try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* ignore */ } }, [fnOk])
+  const save = useCallback((k, v) => { mem.current[k] = v; try { (fnOk ? localStorage : sessionStorage).setItem(k, JSON.stringify(v)) } catch { /* ignore */ } }, [fnOk])
   const setCart = (v) => { setCartS(v); save('ve-cart', v) }
   const setWish = (v) => { setWishS(v); save('ve-wish', v) }
   const setCoupon = (code) => { setCouponS(code); save('ve-coupon', code ? { code } : []) }
@@ -33,7 +35,7 @@ export function StoreProvider({ children }) {
   }
   const wipe = () => {
     setCartS([]); setWishS([]); setCouponS(''); setAddrS(null); setChk({ ok: false, pay: 'upi', last: null }); mem.current = {}
-    try { ['ve-cart', 've-wish', 've-addr', 've-last', 've-coupon'].forEach((k) => localStorage.removeItem(k)) } catch { /* ignore */ }
+    try { ['ve-cart', 've-wish', 've-addr', 've-last', 've-coupon'].forEach((k) => { localStorage.removeItem(k); sessionStorage.removeItem(k) }) } catch { /* ignore */ }
   }
   useEffect(() => { document.body.classList.toggle('ckon', !consent); if (consent) document.documentElement.style.removeProperty('--ckh') }, [consent])
 
