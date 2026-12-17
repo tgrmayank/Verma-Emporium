@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useSite } from '../lib/content'
 import { useAuth } from '../lib/auth'
-import { payApi, loadRazorpay, PAY_MS } from '../lib/payments'
+import { payApi, loadRazorpay, takePay, PAY_MS } from '../lib/payments'
 import { Band, Icon, WaIcon, useBar } from './ui'
 import { money, wa } from '../lib/format'
 
@@ -48,7 +48,7 @@ export default function RazorpayStep({ o, num }) {
     lock.current = true; setErr(''); setState('busy')
     const free = (s = 'ready') => { lock.current = false; setState(s) }
     try {
-      const [, d] = await Promise.all([loadRazorpay(), payApi('rzp-create', { orderId: o.id })]) // in parallel: faster
+      const [, d] = await Promise.all([loadRazorpay(), takePay(o.id)]) // in parallel: faster
       if (!d.rzpOrderId) { await done(d.state); lock.current = false; return }
       const box = new window.Razorpay({
         key: d.keyId, order_id: d.rzpOrderId, amount: d.amount, currency: 'INR',

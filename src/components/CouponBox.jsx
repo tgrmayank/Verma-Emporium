@@ -1,16 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSite } from '../lib/content'
 import { useCoupons } from '../lib/coupons'
 import { Icon, Sheet, useToast } from './ui'
 
 export default function CouponBox() {
-  const { t } = useSite()
+  const { t, reload } = useSite()
   const cp = useCoupons()
   const toast = useToast()
   const [err, setErr] = useState('')
   const [val, setVal] = useState('')
   const [sheet, setSheet] = useState(false)
-  if (!cp.list.length) return null
+  useEffect(() => { if (!cp.list.length) reload() }, []) // eslint-disable-line  // cached list is empty: ask the server again
   const go = (raw) => { const e = cp.apply(raw); setErr(e || ''); if (!e) { setSheet(false); setVal(''); toast(t('coupon.applied_toast', 'Coupon {code} applied', { code: String(raw).toUpperCase().replace(/[^A-Z0-9]/g, '') })) } }
   const c = cp.applied
   const msg = err || (cp.current && !c ? t('coupon.cant_use', "{code} can't be used right now.", { code: cp.current.code }) + ' ' + cp.check(cp.current) : '')
@@ -34,7 +34,7 @@ export default function CouponBox() {
             <button type="button" className="btn s sm" onClick={() => go(val)}>{t('coupon.apply', 'Apply')}</button>
           </div>
           <p className="cpe" role="alert">{msg}</p>
-          <div className="cpbt"><button type="button" className="cpl2" onClick={() => setSheet(true)}>{t('coupon.view_all_n', 'View all coupons ({n})', { n: cp.list.length })}</button></div>
+          {cp.list.length ? <div className="cpbt"><button type="button" className="cpl2" onClick={() => setSheet(true)}>{t('coupon.view_all_n', 'View all coupons ({n})', { n: cp.list.length })}</button></div> : null}
         </div>
       )}
       {sheet ? (

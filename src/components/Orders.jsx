@@ -1,3 +1,4 @@
+import { payApi, PAY_MS } from '../lib/payments'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -51,6 +52,25 @@ function PayBox({ o }) {
   )
 }
 
+const REFUND_NOTE = 'If you have already made the payment for this order, the amount will be refunded to your original payment method by Razorpay, usually within 5-7 working days.'
+
+/* 30 minute payment timer. At zero the server checks the payment once more, then cancels the order. */
+function PayTimer({ o }) {
+  const { refreshOrders } = useAuth()
+  const waiting = o.status === 'payment_pending' && o.payStatus !== 'paid'
+  const [now, setNow] = useState(Date.now())
+  const left = new Date(o.date).getTime() + PAY_MS - now
+  const over = left <= -3000 // small margin for phone clock differences
+  useEffect(() => { if (!waiting) return; const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id) }, [waiting])
+  useEffect(() => { if (waiting && over && o.own) payApi('rzp-status', { orderId: o.id }).then(() => refreshOrders()).catch(() => {}) }, [waiting, over, o.id]) // eslint-disable-line
+  if (o.status === 'cancelled' && o.payStatus !== 'paid') return <p className="vxcn">{REFUND_NOTE}</p>
+  if (!waiting) return null
+  const s = Math.max(0, Math.ceil(left / 1000))
+  return left > 0
+    ? <p className="vxeta" role="timer"><Icon n="ck.card" s={16} /><span>Complete your payment within <b>{String(Math.floor(s / 60)).padStart(2, '0')}:{String(s % 60).padStart(2, '0')}</b>, or this order will be cancelled.</span></p>
+    : <p className="vxcn">The 30-minute payment window has expired and this order is being cancelled. {REFUND_NOTE}</p>
+}
+
 export function OrderCard({ o, full }) {
   const { t, byId } = useSite()
   const { session } = useAuth()
@@ -67,6 +87,7 @@ export function OrderCard({ o, full }) {
     <article className="vxo tap" tabIndex={0} role="link" aria-label={`Order ${o.id}, view details`} onClick={(e) => { if (!e.target.closest('a')) nav('/order/' + encodeURIComponent(o.id)) }}
       onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); nav('/order/' + encodeURIComponent(o.id)) } }}>
       {head}<ul className="vxi">{items(false)}</ul>
+      <PayTimer o={o} />
       {o.payStatus && o.payStatus !== 'paid' && o.status === 'payment_pending' ? <p className="vxeta"><Icon n="ck.card" s={16} /><span>{o.payStatus === 'failed' ? t('pay.failed_online', 'Payment failed') : t('pay.pending', 'Payment pending')}</span></p> : null}
       <div className="vxof"><div><span>{n} {noun}</span><b>{tot}</b></div><span className="vxmore">{t('order.view_details', 'View order details')} <Icon n="ic.arrow" s={16} /></span></div>
     </article>
@@ -74,6 +95,7 @@ export function OrderCard({ o, full }) {
   return (
     <article className="vxo">
       {head}<Stepper o={o} />
+      <PayTimer o={o} />
       <PayBox o={o} />
       {o.status !== 'cancelled' && o.status !== 'delivered' && o.eta ? <p className="vxeta"><Icon n="ph.truck" s={16} /><span>{t('order.expected', 'Expected by')} <b>{fmtD(o.eta)}</b></span></p> : null}
       {o.location || o.message ? <p className="vxeta"><Icon n="ic.pin" s={16} /><span>{o.location ? <b>{o.location}</b> : null}{o.location && o.message ? ' · ' : ''}{o.message}</span></p> : null}
