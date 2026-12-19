@@ -34,7 +34,7 @@ function ShareSheet({ p, onClose }) {
 
 export default function Product({ review }) {
   const { slug } = useParams()
-  const { t, c, bySlug, P, ready, ratings } = useSite()
+  const { t, c, bySlug, P, ready, ratings, refreshStock } = useSite()
   const { cart, setCart, wish, setWish } = useStore()
   const toast = useToast()
   const p = bySlug[slug]
@@ -45,6 +45,7 @@ export default function Product({ review }) {
   const busy = useRef(false), szRef = useRef(), pdRef = useRef()
   usePageTitle(p ? p.name : '', 'short')
   useEffect(() => { setSize(''); setQ(1) }, [slug])
+  useEffect(() => { refreshStock() }, [slug]) // eslint-disable-line
   useEffect(() => { if (review) setTimeout(() => document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' }), 250) }, [review, slug])
 
   const liked = p ? wish.includes(p.id) : false
@@ -54,6 +55,9 @@ export default function Product({ review }) {
     toast(on ? t('product.saved', 'Saved to wishlist') : t('product.removed', 'Removed from wishlist'), on ? { to: '/wishlist', label: t('common.view', 'View') } : null)
   }
   const addCart = () => {
+    if (p.soldOut) { toast(t('product.sold_out_msg', 'Sorry, this product is sold out.')); return }
+    const inCart = cart.filter((x) => x.id === p.id).reduce((a, x) => a + x.q, 0)
+    if (p.left != null && inCart + q > p.left) { toast(p.left - inCart > 0 ? t('product.only_left', 'Only {n} left in stock', { n: p.left }) : t('product.max_in_cart', 'You already have all available pieces in your cart')); return }
     if (p.sizes.length && !size) { szRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); bump(szRef.current); toast(t('product.pick_size', 'Please choose {what} first', { what: p.sizeLabel === 'Age' ? t('product.an_age', 'an age') : t('product.a_size', 'a size') })); return }
     if (busy.current) return; busy.current = true
     const old = cart.find((x) => x.id === p.id && x.s === size)
@@ -64,7 +68,7 @@ export default function Product({ review }) {
   }
   useBar(p ? [
     { id: 'bw', t: liked ? t('product.wishlisted', 'Wishlisted') : t('product.wishlist', 'Wishlist'), i: <Icon n={liked ? 'ph.heartf' : 'ph.heart'} s={22} />, pressed: liked, fn: toggleWish },
-    { id: 'bc', cls: added ? 'ok' : '', t: added ? t('product.added_short', 'Added') : t('product.add', 'Add to Cart'), i: <Icon n={added ? 'ph.check' : 'ph.cart'} s={22} />, fn: addCart },
+    { id: 'bc', cls: added ? 'ok' : '', t: p.soldOut ? t('product.sold_out', 'Sold out') : added ? t('product.added_short', 'Added') : t('product.add', 'Add to Cart'), i: <Icon n={added ? 'ph.check' : 'ph.cart'} s={22} />, fn: addCart, disabled: !!p.soldOut },
   ] : null)
 
   if (!p) return ready ? <NotFound /> : null
@@ -72,6 +76,7 @@ export default function Product({ review }) {
   const rel = P.filter((x) => x.id !== p.id && x.category_id === p.category_id).slice(0, 4)
   const r = ratings[p.id]
   const contact = c('contact', {})
+  const maxQ = p.left != null ? Math.max(1, Math.min(20, p.left)) : 20
   return (
     <>
       <div className="w">
@@ -91,11 +96,16 @@ export default function Product({ review }) {
             <div className="p">{p.priceLabel}</div>
             <p className="nt2">{t('product.price_note', 'Final price depends on design and material.')}</p>
             {p.description ? <p style={{ marginTop: 12 }}>{p.description}</p> : null}
-            {p.sizes.length ? (
+            {p.soldOut ? (
+              <div className="sld" role="status"><b>{t('product.sold_out', 'Sold out')}</b><span>{t('product.sold_out_text', 'This piece is not available right now. Ask us on WhatsApp and we will tell you when it is back.')}</span>
+                <a className="btn" target="_blank" rel="noopener" href={`https://wa.me/${contact.wa}?text=${encodeURIComponent(t('product.sold_out_wa', 'Hello, is {name} coming back in stock?', { name: p.name }))}`}><WaIcon s={16} />{t('common.ask_whatsapp', 'Ask on WhatsApp')}</a></div>
+            ) : null}
+            {!p.soldOut && p.left != null && p.left <= 5 ? <span className="lowst" role="status">{t('product.only_left', 'Only {n} left in stock', { n: p.left })}</span> : null}
+            {!p.soldOut && p.sizes.length ? (
               <div className="op"><span className="cap">{p.sizeLabel === 'Age' ? t('product.age', 'Age') : t('product.size', 'Size')}</span>
                 <div className="sz" id="sz" ref={szRef}>{p.sizes.map((x) => <button key={x} aria-pressed={size === x} onClick={() => setSize(x)}>{x}</button>)}</div></div>) : null}
-            <div className="op"><span className="cap">{t('product.quantity', 'Quantity')}</span><br />
-              <div className="qt"><button aria-label="Decrease quantity" onClick={() => setQ(Math.max(1, q - 1))}>−</button><output>{q}</output><button aria-label="Increase quantity" onClick={() => setQ(Math.min(20, q + 1))}>+</button></div></div>
+            {!p.soldOut ? <div className="op"><span className="cap">{t('product.quantity', 'Quantity')}</span><br />
+              <div className="qt"><button aria-label="Decrease quantity" onClick={() => setQ(Math.max(1, q - 1))}>−</button><output>{Math.min(q, maxQ)}</output><button aria-label="Increase quantity" onClick={() => setQ(Math.min(maxQ, q + 1))}>+</button></div></div> : null}
             <div className="pbt"><a className="btn" href={`tel:+91${contact.phone}`}><Icon n="ic.phone" s={16} />{t('product.call', 'Call the store')}</a></div>
             {c('product.accordions', []).map((d, i) => <details key={i}><summary><Icon n={d.icon} s={18} />{d.title}</summary><Html as="p" html={d.body} /></details>)}
           </div>

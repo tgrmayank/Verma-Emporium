@@ -171,7 +171,7 @@ function AddressStep() {
 const AddrHtml = ({ a }) => <><b>{a.name}</b><span>+91 {a.phone}{a.alt ? ` · +91 ${a.alt}` : ''}</span><span>{a.house}, {a.area}{a.landmark ? ', ' + a.landmark : ''}</span><span>{a.city}, {a.state} – {a.pin}</span></>
 
 function PaymentStep() {
-  const { t, c } = useSite()
+  const { t, c, byId, refreshStock } = useSite()
   const { cart, setCart, addr, setChk, setCoupon } = useStore()
   const { refreshOrders } = useAuth()
   const { applied } = useCoupons()
@@ -180,17 +180,20 @@ function PaymentStep() {
   const rzpOn = useRazorpayOn()
   const lock = useRef(false) // blocks double tap
   usePageTitle(t('ck.payment', 'Payment'), 'short')
+  useEffect(() => { refreshStock() }, []) // eslint-disable-line
   useEffect(() => { loadRazorpay().catch(() => {}) }, []) // download the Razorpay script early so the window opens faster
   const place = async () => {
     if (rzpOn !== true) return
     if (!agree) { setErr(t('ck.e_agree', 'Please tick the box to agree, then place your order.')); setShake(true); setTimeout(() => setShake(false), 700); document.querySelector('.ck-tm')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return }
     if (!cart.length || !addr || busy || lock.current) return
     if (!throttle('place', 3, 60000)) return setErr(t('ck.e_rate', 'Too many attempts. Please wait a minute and try again.'))
+    const short = cart.find((x) => { const p = byId[x.id]; return p && (p.soldOut || (p.left != null && cart.filter((y) => y.id === x.id).reduce((a, y) => a + y.q, 0) > p.left)) })
+    if (short) return setErr(t('ck.e_stock', '{name} is not available in the quantity you chose. Please update your cart.', { name: byId[short.id].name }))
     lock.current = true; setBusy(true); setErr('')
     // only product id, size, quantity, address and coupon code go to the server. Prices and discount are calculated there.
     const { data: id, error } = await supabase.rpc('place_order', { p_items: cart.map((x) => ({ id: x.id, s: x.s, q: x.q })), p_addr: addr, p_coupon: applied ? applied.code : '', p_pay: 'UPI' })
     setBusy(false)
-    if (error) { lock.current = false; return setErr(error.message) }
+    if (error) { lock.current = false; refreshStock(); return setErr(String(error.message).replace(/^OUT_OF_STOCK:\s*/, '')) }
     prefetchPay(id)
     nav('/pay/' + id, { replace: true, state: { auto: true } })      // order is saved as "Payment pending"; the secure payment page opens
     setCart([]); setCoupon(''); setChk((s) => ({ ...s, ok: false }))
