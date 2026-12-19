@@ -40,7 +40,8 @@ const since = (iso) => { try { const d = new Date(iso); return isNaN(d) ? '' : d
 export default function VisitorCounter() {
   const { t } = useSite()
   const { consent } = useStore()
-  const [stats, setStats] = useState(null), [on, setOn] = useState(false), [go, setGo] = useState(false)
+  const [stats, setStats] = useState(null), [on, setOn] = useState(false), [go, setGo] = useState(false), [dbg, setDbg] = useState('')
+  const debug = /[?&]vc=debug/.test(window.location.search) // owner check: open the site with ?vc=debug to see why the counter is hidden
   const box = useRef(), done = useRef(false)
 
   useEffect(() => {
@@ -54,9 +55,10 @@ export default function VisitorCounter() {
         const vid = first ? vidOf(!!(consent && consent.fn)) : null // saved on the device only if "Saved data" cookies are accepted, otherwise for this tab only
         const { data, error } = vid ? await supabase.rpc('ve_track_visit', { p_vid: vid }) : await supabase.rpc('ve_visitor_stats')
         if (vid && !error) { try { sessionStorage.setItem('ve-vc', '1') } catch { /* ignore */ } }
-        if (dead || error || !data || typeof data.total !== 'number') return
+        if (dead) return
+        if (error || !data || typeof data.total !== 'number') { if (debug) setDbg(error ? error.message || String(error.code) : 'Unexpected answer from the database') ; return }
         setStats({ total: data.total, today: Number(data.today) || 0, since: data.since ? since(data.since) : '' })
-      } catch { /* silent: no counter is better than an error */ }
+      } catch (e) { if (debug && !dead) setDbg(String(e && e.message || e)) /* silent for visitors: no counter is better than an error */ }
     })()
     return () => { dead = true; done.current = false }
   }, []) // eslint-disable-line
@@ -70,7 +72,7 @@ export default function VisitorCounter() {
     return () => { cancelAnimationFrame(raf); io && io.disconnect() }
   }, [stats])
 
-  if (!stats) return null
+  if (!stats) return debug ? <p style={{ marginTop: 24, color: '#f5a', fontSize: 13 }}>Visitor counter is hidden: {dbg || (supabase ? 'waiting for the database…' : 'the website has no Supabase connection')}</p> : null
   const str = nf.format(stats.total), n = str.replace(/,/g, '').length
   let di = 0
   return (

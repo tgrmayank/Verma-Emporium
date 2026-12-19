@@ -6,6 +6,7 @@ import { useStore } from '../lib/store'
 import { useAuth } from '../lib/auth'
 import { Icon, WaIcon, BottomBar, useToast } from './ui'
 import { safeUrl } from '../lib/safe'
+import VisitorCounter from './VisitorCounter'
 
 const CookieCtx = createContext(() => {})
 export const useCookiePrefs = () => useContext(CookieCtx)
@@ -167,6 +168,7 @@ function Footer() {
           <div>
             <div className="logo"><img className="lm" src={brand.logo} alt="" width="68" height="40" /><span>{brand.name}</span></div>
             <p style={{ color: 'var(--tan)', marginTop: 14 }}>{brand.tagline}</p>
+            <VisitorCounter />
           </div>
           <div>
             <h4>{t('footer.shop', 'Shop')}</h4>
