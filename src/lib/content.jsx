@@ -102,6 +102,31 @@ export function SiteProvider({ children }) {
   }, [])
   useEffect(() => { load() }, [load])
   const reload = useCallback(() => load(true), [load])
+
+  /* Live switches (Coming soon page, India map). They never come from the 5-minute cache: they are read straight from the database
+     on every visit, again every 4 seconds, whenever the tab comes back, and instantly through realtime when it is enabled. */
+  const [live, setLive] = useState({}), [flagsReady, setFlagsReady] = useState(!supabase)
+  useEffect(() => {
+    if (!supabase) return
+    let dead = false
+    const KEYS = ['site.coming_soon', 'home.map_visible']
+    const pull = async () => {
+      try {
+        const { data, error } = await supabase.from('site_content').select('key,value').in('key', KEYS)
+        if (dead || error || !data) return
+        const next = Object.fromEntries(data.map((r) => [r.key, r.value]))
+        setLive((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next))
+      } catch { /* offline: keep the last value */ } finally { if (!dead) setFlagsReady(true) }
+    }
+    pull()
+    const first = setTimeout(() => !dead && setFlagsReady(true), 1500) // never keep the visitor waiting if the database is slow
+    const iv = setInterval(() => { if (!document.hidden) pull() }, 4000)
+    const vis = () => { if (!document.hidden) pull() }
+    document.addEventListener('visibilitychange', vis); window.addEventListener('focus', vis)
+    let ch
+    try { ch = supabase.channel('ve-flags').on('postgres_changes', { event: '*', schema: 'public', table: 'site_content' }, (m) => { if (KEYS.includes(m.new && m.new.key)) pull() }).subscribe() } catch { /* realtime not enabled: polling still works */ }
+    return () => { dead = true; clearTimeout(first); clearInterval(iv); document.removeEventListener('visibilitychange', vis); window.removeEventListener('focus', vis); try { ch && supabase.removeChannel(ch) } catch { /* */ } }
+  }, [])
   /* tiny query (stock + manual sold-out only) so product / cart / payment pages always show the latest stock without a full reload */
   const refreshStock = useCallback(async () => {
     if (!supabase) return
@@ -114,7 +139,7 @@ export function SiteProvider({ children }) {
   }, [])
 
   const value = useMemo(() => {
-    const content = { ...DEF.content, ...(db.content || {}) }
+    const content = { ...DEF.content, ...(db.content || {}), ...live }
     const texts = db.texts || {}
     const icons = { ...ICONS, ...(db.icons || {}) }
     const categories = (db.categories || DEF.categories).filter((c) => c.active !== false).map((c) => ({ ...c, sizes: c.sizes || [] }))
@@ -140,8 +165,8 @@ export function SiteProvider({ children }) {
     })
     const byId = Object.fromEntries(P.map((p) => [p.id, p]))
     const bySlug = Object.fromEntries(P.map((p) => [p.slug, p]))
-    return { content, c, t, icons, categories, pages, coupons, pay, states, markets, P, byId, bySlug, catBySlug, catById, ratings, ready, settled, reload, refreshStock }
-  }, [db, products, ratings, ready, settled, reload, refreshStock])
+    return { content, c, t, icons, categories, pages, coupons, pay, states, markets, P, byId, bySlug, catBySlug, catById, ratings, ready, settled, reload, refreshStock, flagsReady }
+  }, [db, products, ratings, ready, settled, reload, refreshStock, live, flagsReady])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
