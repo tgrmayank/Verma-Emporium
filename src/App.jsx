@@ -23,10 +23,11 @@ const flag = (name) => { try { return new URLSearchParams(window.location.search
 const isOn = (v) => v === true || v === 'true'
 
 export default function App() {
-  const { c } = useSite()
+  const { c, flagsReady } = useSite()
   const [owner] = useState(() => { try { if (flag('preview')) sessionStorage.setItem('ve-preview', '1'); return sessionStorage.getItem('ve-preview') === '1' } catch { return flag('preview') } })
   const [showPage] = useState(() => flag('cs_preview'))
   const cs = c('site.coming_soon', null)
+  if (!flagsReady && !flag('cs_preview')) return null // wait (max 1.5 s) for the live switch so a closed website never flashes
   if (showPage || (cs && isOn(cs.enabled) && !owner)) return <ComingSoon cfg={cs} />
   return (
     <Routes>
