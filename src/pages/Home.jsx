@@ -55,6 +55,7 @@ export default function Home() {
   const reps = na.length ? Math.ceil(8 / na.length) : 1
   const half = Array.from({ length: reps }, () => na).flat()
   const wa = c('contact', {}).wa
+  const mapOff = [false, 'false', 0].includes(c('home.map_visible', true)) // admin panel -> Website switches -> India map
 
   const S = {
     hero: (
@@ -109,7 +110,7 @@ export default function Home() {
         </div>
       </section>
     ) : null,
-    map: <section key="map" className="dk ms" aria-label={t('home.map_label', 'Our sourcing markets across India')}><IndiaMap /></section>,
+    map: mapOff ? null : <section key="map" className="dk ms" aria-label={t('home.map_label', 'Our sourcing markets across India')}><IndiaMap /></section>,
     why: (
       <section key="why" className="why" aria-label={t('home.why_label', 'Why shop with us')}>
         <div className="w"><h2>{t('home.why_title', 'Why shop with us')}</h2>
