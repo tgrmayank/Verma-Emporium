@@ -7,7 +7,7 @@
    Everything is read from the site's own data (Supabase / defaults.json). Nothing to edit by hand.
    ------------------------------------------------------------------------------------------------ */
 
-export const SITE_URL = 'https://verma-emporium.vercel.app' // change here if you later add your own domain
+export const SITE_URL = 'https://vermasemporium.com' // main domain
 export const THEME = '#F9F3EB'
 const GEO = { lat: 29.2104, lng: 78.9619 } // Kashipur (city centre, approximate)
 const PRIVATE = ['cart', 'wishlist', 'checkout', 'pay', 'account', 'orders', 'order', 'track']
