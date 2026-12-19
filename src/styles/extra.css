@@ -49,3 +49,18 @@
 
 /* keeps the footer at the bottom while a page is still loading (no jump to the top on refresh) */
 #app{min-height:70vh}
+
+/* Stock: sold-out products and low-stock hint */
+.cd.so .ph img,.nc.so>a img{filter:grayscale(1);opacity:.5}
+.cd>a.ph,.nc>a{position:relative}
+.sot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;background:rgba(31,27,21,.9);color:#fff;font:700 11px 'Jost',sans-serif;letter-spacing:.2em;text-transform:uppercase;padding:8px 16px;border-radius:var(--rb,12px);white-space:nowrap;pointer-events:none}
+.sld{display:grid;gap:10px;margin:18px 0 6px;padding:16px 18px;border:1px solid #EBC0BA;border-radius:12px;background:#FDF3F1;color:var(--body)}
+.sld b{display:flex;align-items:center;gap:8px;font:700 12px 'Jost',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#9A2A1F}
+.sld .btn{justify-self:start}
+.lowst{display:inline-flex;align-items:center;gap:8px;margin:12px 0 0;font:600 12px 'Jost',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#9A2A1F}
+.lowst:before{content:"";width:8px;height:8px;border-radius:50%;background:#C0392B;animation:lowp 1.6s ease-in-out infinite}
+@keyframes lowp{0%,100%{opacity:.4}50%{opacity:1}}
+.kt-it.so .kt-img img{filter:grayscale(1);opacity:.5}
+.kt-bad{display:block;margin:8px 0 0;font:600 12px 'Jost',sans-serif;letter-spacing:.06em;color:#9A2A1F}
+button.kt-go{width:100%;border:0;cursor:pointer}button.kt-go.off{opacity:.55}
+@media(prefers-reduced-motion:reduce){.lowst:before{animation:none}}
