@@ -178,7 +178,7 @@ function productNode(S, p) {
   const o = S.origin, url = o + '/product/' + p.slug, r = S.ratings[p.id]
   const n = nums(p.priceLabel), one = p.price != null ? Number(p.price) : null
   const common = {
-    priceCurrency: 'INR', url, availability: 'https://schema.org/InStock', itemCondition: 'https://schema.org/NewCondition', seller: { '@id': o + '/#store' },
+    priceCurrency: 'INR', url, availability: (p.out_of_stock || (p.stock != null && Number(p.stock) <= 0)) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', itemCondition: 'https://schema.org/NewCondition', seller: { '@id': o + '/#store' },
     shippingDetails: { '@type': 'OfferShippingDetails', shippingRate: { '@type': 'MonetaryAmount', value: 0, currency: 'INR' }, shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
       deliveryTime: { '@type': 'ShippingDeliveryTime', transitTime: { '@type': 'QuantitativeValue', minValue: 7, maxValue: 30, unitCode: 'DAY' } } },
     hasMerchantReturnPolicy: p.cat && p.cat.return_allowed === false
@@ -345,7 +345,7 @@ function headTags(S, seo, r, graph) {
   if (r.kind === 'product') {
     const p = r.product, n = nums(p.priceLabel), price = p.price != null ? Number(p.price) : n[0]
     if (price != null) T.push(og('product:price:amount', String(price)), og('product:price:currency', 'INR'), m('twitter:label1', 'Price'), m('twitter:data1', p.priceLabel || money(price)))
-    T.push(og('product:availability', 'in stock'), og('product:condition', 'new'), og('product:brand', S.name), og('product:retailer_item_id', String(p.sku || p.slug)), m('twitter:label2', 'Delivery'), m('twitter:data2', 'Free across India'))
+    T.push(og('product:availability', (p.out_of_stock || (p.stock != null && Number(p.stock) <= 0)) ? 'out of stock' : 'in stock'), og('product:condition', 'new'), og('product:brand', S.name), og('product:retailer_item_id', String(p.sku || p.slug)), m('twitter:label2', 'Delivery'), m('twitter:data2', 'Free across India'))
     if (p.cat) T.push(og('product:category', p.cat.name))
     if (p.updated_at || p.created_at) T.push(og('og:updated_time', new Date(p.updated_at || p.created_at).toISOString()))
     ;(p.imgs || []).slice(1, 4).forEach((i) => T.push(og('og:image', absUrl(i, o))))

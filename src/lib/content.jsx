@@ -102,6 +102,16 @@ export function SiteProvider({ children }) {
   }, [])
   useEffect(() => { load() }, [load])
   const reload = useCallback(() => load(true), [load])
+  /* tiny query (stock + manual sold-out only) so product / cart / payment pages always show the latest stock without a full reload */
+  const refreshStock = useCallback(async () => {
+    if (!supabase) return
+    try {
+      const { data, error } = await supabase.from('products').select('id,stock,out_of_stock')
+      if (error || !data) return
+      const m = Object.fromEntries(data.map((r) => [r.id, r]))
+      setProducts((ps) => (ps.some((p) => m[p.id] && (m[p.id].stock !== p.stock || m[p.id].out_of_stock !== p.out_of_stock)) ? ps.map((p) => (m[p.id] ? { ...p, stock: m[p.id].stock, out_of_stock: m[p.id].out_of_stock } : p)) : ps))
+    } catch { /* offline: keep what we have */ }
+  }, [])
 
   const value = useMemo(() => {
     const content = { ...DEF.content, ...(db.content || {}) }
@@ -121,16 +131,17 @@ export function SiteProvider({ children }) {
     const P = products.filter((p) => p.active !== false).map((p) => {
       const cat = catById[p.category_id] || null
       const sizes = p.sizes != null ? p.sizes : cat?.sizes || []
+      const left = p.stock == null ? null : Math.max(0, Number(p.stock) || 0) // null = stock is not counted (unlimited)
       return {
-        ...p, cat, sizes, sizeLabel: cat?.size_label || 'Size', imgs: p.images || [],
+        ...p, left, soldOut: !!p.out_of_stock || left === 0, cat, sizes, sizeLabel: cat?.size_label || 'Size', imgs: p.images || [],
         priceLabel: p.price_label || (p.price != null ? '₹' + Number(p.price).toLocaleString('en-IN') : cat?.price_label || ''),
         catSlugs: [cat?.slug, ...(p.extra_category_ids || []).map((i) => catById[i]?.slug)].filter(Boolean),
       }
     })
     const byId = Object.fromEntries(P.map((p) => [p.id, p]))
     const bySlug = Object.fromEntries(P.map((p) => [p.slug, p]))
-    return { content, c, t, icons, categories, pages, coupons, pay, states, markets, P, byId, bySlug, catBySlug, catById, ratings, ready, settled, reload }
-  }, [db, products, ratings, ready, settled, reload])
+    return { content, c, t, icons, categories, pages, coupons, pay, states, markets, P, byId, bySlug, catBySlug, catById, ratings, ready, settled, reload, refreshStock }
+  }, [db, products, ratings, ready, settled, reload, refreshStock])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
