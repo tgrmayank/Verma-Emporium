@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Routes, Route, Navigate, useParams } from 'react-router-dom'
 import Layout from './components/Layout'
 import Home from './pages/Home'
@@ -10,12 +11,23 @@ import Pay from './pages/Pay'
 import Account, { OrderDetail, Track } from './pages/Account'
 import { Policy, About, Contact } from './pages/Static'
 import NotFound from './pages/NotFound'
+import ComingSoon from './pages/ComingSoon'
 import { useSite } from './lib/content'
 
 const ProductReview = () => <Product review />
 function PolicyRoute() { const { slug } = useParams(); const { pages } = useSite(); return pages.some((p) => p.slug === slug) ? <Policy slug={slug} /> : <NotFound /> }
 
+/* Coming-soon mode (admin panel -> Home and settings -> Website switches). While it is ON every visitor sees the coming-soon page.
+   The owner can still open the real website with  ?preview=1  (remembered for this tab), and see the page itself with  ?cs_preview=1 . */
+const flag = (name) => { try { return new URLSearchParams(window.location.search).get(name) === '1' } catch { return false } }
+const isOn = (v) => v === true || v === 'true'
+
 export default function App() {
+  const { c } = useSite()
+  const [owner] = useState(() => { try { if (flag('preview')) sessionStorage.setItem('ve-preview', '1'); return sessionStorage.getItem('ve-preview') === '1' } catch { return flag('preview') } })
+  const [showPage] = useState(() => flag('cs_preview'))
+  const cs = c('site.coming_soon', null)
+  if (showPage || (cs && isOn(cs.enabled) && !owner)) return <ComingSoon cfg={cs} />
   return (
     <Routes>
       <Route element={<Layout />}>
